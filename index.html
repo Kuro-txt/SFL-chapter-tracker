@@ -257,23 +257,23 @@
           <input type="text" id="coinsPerSflInput" value="1000" oninput="handleCoinRatioChange()" onchange="handleCoinRatioChange()" style="display:none; width: 68px; padding: 3px 6px; font-size: 12px; font-weight: bold; text-align: center; border-radius:6px; border: 1.5px solid #D2691E;" placeholder="Rate / 0" title="Coins per 1 SFL (or 0 for Free)" />
           <span id="coinRatioUnitText" style="font-size:11px; font-weight:bold; color:#8B4513;">= 1 SFL</span>
         </div>
+      </div>
 
-        <div class="input-group" style="display:flex; flex-wrap:wrap; gap:8px;">
-          <button id="fetchDataBtn" onclick="loadTrackerData()" class="btn btn-wood">🌾 FETCH DATA</button>
-          <button id="saveCloudBtn" onclick="saveProgressToCloudKV()" class="btn btn-wood save-cloud-btn" style="display:inline-flex; align-items:center; gap:6px;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle; flex-shrink:0;">
-              <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
-            </svg>
-            <span class="save-cloud-text">SAVE IN CLOUD</span>
-          </button>
-          <button id="itemsBurnedBtn" onclick="openItemsBurnedModal()" class="btn btn-wood" title="View all items burned/consumed throughout the chapter and their SFL cost">🔥 ITEMS BURNED</button>
-          <button id="customPricesBtn" onclick="openCustomPricesModal()" class="btn btn-wood" title="Override SFL resource, crop, fruit, and animal prices locally (enter 0 for free)">
-            💰 CUSTOM PRICES <span id="customPricesCountBadge" class="custom-prices-toolbar-badge" style="display:none;">0</span>
-          </button>
-          <button id="chapterLogsBtn" onclick="openChapterLogsModal()" class="btn btn-wood">📜 CHAPTER LOGS</button>
-          <button id="guideBtn" onclick="toggleGuideModal()" class="btn btn-wood">📖 GUIDE</button>
-          <button id="leaderboardBtn" onclick="openLeaderboardModal()" class="btn btn-wood" title="View Sunflower Land Ticket Leaderboard and search ranks">🏆 LEADERBOARD</button>
-        </div>
+      <div class="panel-actions-bar">
+        <button id="fetchDataBtn" onclick="loadTrackerData()" class="btn btn-wood">🌾 FETCH DATA</button>
+        <button id="saveCloudBtn" onclick="saveProgressToCloudKV()" class="btn btn-wood save-cloud-btn" style="display:inline-flex; align-items:center; gap:6px;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle; flex-shrink:0;">
+            <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
+          </svg>
+          <span class="save-cloud-text">SAVE IN CLOUD</span>
+        </button>
+        <button id="itemsBurnedBtn" onclick="openItemsBurnedModal()" class="btn btn-wood" title="View all items burned/consumed throughout the chapter and their SFL cost">🔥 ITEMS BURNED</button>
+        <button id="customPricesBtn" onclick="openCustomPricesModal()" class="btn btn-wood" title="Override SFL resource, crop, fruit, and animal prices locally (enter 0 for free)">
+          💰 CUSTOM PRICES <span id="customPricesCountBadge" class="custom-prices-toolbar-badge" style="display:none;">0</span>
+        </button>
+        <button id="chapterLogsBtn" onclick="openChapterLogsModal()" class="btn btn-wood">📜 CHAPTER LOGS</button>
+        <button id="guideBtn" onclick="toggleGuideModal()" class="btn btn-wood">📖 GUIDE</button>
+        <button id="leaderboardBtn" onclick="openLeaderboardModal()" class="btn btn-wood" title="View Sunflower Land Ticket Leaderboard and search ranks">🏆 LEADERBOARD</button>
       </div>
     </div>
 
