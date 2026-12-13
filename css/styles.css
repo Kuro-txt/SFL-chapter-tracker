@@ -1860,9 +1860,9 @@ body.dark-mode #itemsBurnedModal .cat-other { background: rgba(148, 163, 184, 0.
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
       border-bottom: 2px dashed #D2B48C;
-      padding-bottom: 6px;
+      padding-bottom: 8px;
     }
     .chart-title {
       font-size: clamp(13px, 1.4vw, 15px);
@@ -1875,11 +1875,12 @@ body.dark-mode #itemsBurnedModal .cat-other { background: rgba(148, 163, 184, 0.
     .chart-legend {
       display: flex;
       align-items: center;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 6px 10px;
       font-size: clamp(10.5px, 1.1vw, 12px);
       font-weight: 900;
     }
-    .legend-item { display: flex; align-items: center; gap: 4px; }
+    .legend-item { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
     .legend-box { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(0,0,0,0.2); }
     .chart-container { width: 100%; overflow-x: auto; padding-bottom: 4px; }
 
@@ -4304,6 +4305,8 @@ body.dark-mode .boosts-login-sep {
   font-weight: 800;
   color: #5C4033;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-family: inherit;
   transition: all 0.15s ease;
   box-shadow: 0 2px 0px rgba(0, 0, 0, 0.08);
@@ -4513,6 +4516,7 @@ body.dark-mode .boosts-login-sep {
   font-weight: 800;
   color: #5C4033;
   cursor: pointer;
+  white-space: nowrap;
   font-family: inherit;
   transition: all 0.12s ease;
 }
@@ -4533,6 +4537,8 @@ body.dark-mode .boosts-login-sep {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .scenario-custom-input {
@@ -5516,15 +5522,19 @@ body.dark-mode .npc-double-sub-tag {
 
 .planner-nav-tabs {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: stretch;
+  gap: 8px;
   flex-wrap: wrap;
   border-bottom: 2px dashed #D2B48C;
-  padding-bottom: 8px;
+  padding-bottom: 10px;
 }
 
 .planner-nav-btn {
-  padding: 5px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
   background: #FFFDF7;
   border: 1.5px solid #C49A6C;
   border-radius: 10px;
@@ -5532,6 +5542,9 @@ body.dark-mode .npc-double-sub-tag {
   font-weight: 800;
   color: #5C4033;
   cursor: pointer;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 170px;
   font-family: inherit;
   transition: all 0.12s ease;
 }
@@ -6076,11 +6089,12 @@ body.dark-mode .planner-summary-pts {
     display: inline-block !important;
   }
   .planner-nav-tabs {
-    gap: 4px;
+    gap: 6px;
   }
   .planner-nav-btn {
-    padding: 5px 8px;
-    font-size: 10.5px;
+    padding: 6px 10px;
+    font-size: 11px;
+    min-width: 140px;
   }
   .scenario-selector {
     gap: 6px;
