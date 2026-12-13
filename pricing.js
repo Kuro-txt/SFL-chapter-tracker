@@ -1,5 +1,7 @@
 import { SFL_RECIPES } from './recipes.js';
 
+export { SFL_RECIPES };
+
 // Standard baseline fallback prices for core game resources to guarantee recipes never calculate to 0.000 SFL
 export const BASELINE_PRICES = {
   // Core Resources

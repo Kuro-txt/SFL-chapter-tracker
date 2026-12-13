@@ -4,6 +4,7 @@
 import {
   state,
   formatSFL,
+  isAnimalBounty,
   getCustomPrices,
   saveCustomPricesConfig,
   getTaxPercent,
@@ -12,7 +13,7 @@ import {
   getMarketUnitPrice
 } from './state.js';
 import { renderItemIcon } from './item-icons.js';
-import { BASELINE_PRICES } from '../pricing.js';
+import { BASELINE_PRICES, SFL_RECIPES } from '../pricing.js';
 
 export const CORE_CUSTOM_PRICE_CATALOG = [
   // Core Resources
@@ -90,6 +91,19 @@ export const CORE_CUSTOM_PRICE_CATALOG = [
   { key: 'crimson baitfish', label: 'Crimson Baitfish', category: 'Baits' }
 ];
 
+const IGNORED_RECIPE_AND_PRICE_KEYS = new Set([
+  'coins', 'coin', 'sfl_coin_rate',
+  'oil /1', 'oil 50/3 harvest',
+  'chiogga', 'olive founder', 'spaghettti al limone', 'power smothie', 'treasurecrab'
+]);
+
+const SINGULAR_ALIAS_KEYS = {
+  eggs: 'egg',
+  merinowool: 'merino wool'
+};
+
+let _draftCustomPrices = null;
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -107,40 +121,78 @@ function titleCase(str) {
     .join(' ');
 }
 
-function buildCombinedCatalog(customPrices) {
-  const byKey = new Map();
-  CORE_CUSTOM_PRICE_CATALOG.forEach(item => {
-    byKey.set(item.key, { ...item });
-  });
+function detectCatalogCategory(cleanKey) {
+  if (/pickaxe|axe|rod|shovel|drill|pot/.test(cleanKey)) return 'Tools';
+  if (/pansy|cosmos|lavender|gladiolus|edelweiss|clover|daffodil|balloon|lotus|carnation|frostbloom|prism petal|enigma/.test(cleanKey)) return 'Flowers';
+  if (/doll/.test(cleanKey)) return 'Dolls';
+  if (/crab|lobster|shrimp|mussel|isopod|sea slug|sea snail|garden eel|sea grapes|octopus|barnacle|oyster|anemone|sea urchin|snapper|flounder|anchovy|butterflyfish|halibut|blowfish|porgy|clownfish|sea bass|sea horse|muskellunge|mackerel|squid|eel|tilapia|napoleanfish|surgeonfish|turkeyfish|walleye|angelfish|ray|blackfish|shark|tuna|mahi|marlin|weakfish|oarfish|football fish|sunfish|cobia|knifejaw|trout|coelacanth|parrotfish/.test(cleanKey)) return 'Fish & Sea';
+  if (/juice|shake|smoothie|smoothies|lot|detox|blast/.test(cleanKey)) return 'Drinks';
+  if (/cake|pie|cheese|broth|mash|tofu|omelette|stew|potato|pizza|popcorn|soup|roast|carrot|tart|bun|ganoush|salad|burger|sandwich|brunch|treat|pancakes|veggies|spaghetti|rice|scramble|blaze|bite|fries|cheddar|sauerkraut|syrup|antipasto|eggs|aged|pickled|surprise|mix|blend|worm|grub|wiggler/.test(cleanKey)) return 'Crafted / Food';
+  if (/timber|crimsteel|cushion|fibre|bee box|hardened leather|refined salt|fish stick|crab stick|fish oil|fish flake/.test(cleanKey)) return 'Materials';
+  if (/emblem/.test(cleanKey)) return 'Emblems';
+  return 'Items';
+}
 
-  const addDynamicItem = (rawName, category = 'In Tasks') => {
-    const clean = String(rawName || '').toLowerCase().trim();
-    if (!clean || clean === 'coins' || clean === 'coin') return;
-    if (clean === 'eggs' && byKey.has('egg')) return;
-    if (clean === 'merinowool' && byKey.has('merino wool')) return;
+export function buildCombinedCatalog(customPrices = {}) {
+  const byKey = new Map();
+  const seenStripped = new Set();
+
+  const registerItem = (rawName, category = null) => {
+    const normalized = String(rawName || '').toLowerCase().trim();
+    if (!normalized) return;
+    const clean = SINGULAR_ALIAS_KEYS[normalized] || normalized;
+    if (IGNORED_RECIPE_AND_PRICE_KEYS.has(clean)) return;
+    if (clean.includes('-') || clean.includes('_')) return;
+
+    const stripped = clean.replace(/[^a-z0-9]/g, '');
+    if (!stripped) return;
+
     if (!byKey.has(clean)) {
-      byKey.set(clean, { key: clean, label: titleCase(clean), category });
+      // Avoid adding an unspaced alias (e.g. "pumpkinsoup") if "pumpkin soup" is already registered
+      if (seenStripped.has(stripped)) return;
+      seenStripped.add(stripped);
+      byKey.set(clean, {
+        key: clean,
+        label: titleCase(clean),
+        category: category || detectCatalogCategory(clean)
+      });
     }
   };
 
-  // Discover non-coin items from loaded tasks
-  const taskCollections = [
-    ...(state.globalData?.deliveries || []),
-    ...(state.globalData?.archiveDeliveries || []),
-    ...(state.globalData?.bounties || []),
-    ...(state.globalData?.chores || [])
-  ];
-  taskCollections.forEach(t => {
-    if (!t) return;
-    if (Array.isArray(t.itemDetails)) {
-      t.itemDetails.forEach(det => addDynamicItem(det?.name, 'In Tasks'));
-    } else if (t.name && !/\b(chicken|cow|sheep|pig)\b/i.test(t.name)) {
-      addDynamicItem(t.name, 'In Tasks');
-    }
+  // 1. Core curated resources, animals, crops, fruits, exotics, baits
+  CORE_CUSTOM_PRICE_CATALOG.forEach(item => {
+    seenStripped.add(item.key.replace(/[^a-z0-9]/g, ''));
+    byKey.set(item.key, { ...item });
   });
 
-  // Include any saved overrides not already in catalog
-  Object.keys(customPrices || {}).forEach(k => addDynamicItem(k, 'Custom'));
+  // 2. All craftable recipes (Tools, Flowers, Fish/Sea, Foods, Drinks, Dolls, Aging Shed)
+  Object.keys(SFL_RECIPES || {}).forEach(k => registerItem(k));
+
+  // 3. Baseline & live market prices
+  Object.keys(BASELINE_PRICES || {}).forEach(k => registerItem(k));
+  Object.keys(state.priceMap || {}).forEach(k => registerItem(k));
+
+  // 4. Non-chore items in loaded deliveries & non-animal bounties (explicitly excludes chores!)
+  const deliveryCollections = [
+    ...(state.globalData?.deliveries || []),
+    ...(state.globalData?.archiveDeliveries || [])
+  ];
+  deliveryCollections.forEach(d => {
+    if (!d || !Array.isArray(d.itemDetails)) return;
+    d.itemDetails.forEach(det => registerItem(det?.name, 'In Deliveries'));
+  });
+
+  const bountyCollections = [
+    ...(state.globalData?.bounties || []),
+    ...(state.globalData?.archiveBounties || [])
+  ];
+  bountyCollections.forEach(b => {
+    if (!b || !b.name || isAnimalBounty(b)) return;
+    registerItem(b.name, 'In Bounties');
+  });
+
+  // 5. Any user-saved or draft overrides
+  Object.keys(customPrices || {}).forEach(k => registerItem(k, 'Custom'));
 
   return Array.from(byKey.values());
 }
@@ -167,9 +219,30 @@ export function updateCustomPricesBadge() {
   }
 }
 
+function captureDraftInputsFromModal() {
+  const modal = document.getElementById('customPricesModal');
+  if (!modal) return;
+  if (!_draftCustomPrices) _draftCustomPrices = { ...getCustomPrices() };
+  const inputs = modal.querySelectorAll?.('.custom-price-field') || [];
+  inputs.forEach(input => {
+    const key = String(input.getAttribute('data-item-key') || '').toLowerCase().trim();
+    if (!key || key === 'coins' || key === 'coin') return;
+    const raw = String(input.value || '').trim();
+    if (raw === '') {
+      delete _draftCustomPrices[key];
+      return;
+    }
+    const parsed = parseFloat(raw);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      _draftCustomPrices[key] = parsed;
+    }
+  });
+}
+
 export function openCustomPricesModal() {
   const modal = document.getElementById('customPricesModal');
   if (!modal) return;
+  _draftCustomPrices = { ...getCustomPrices() };
   const searchEl = modal.querySelector('#customPricesSearchInput');
   if (searchEl) searchEl.value = '';
   const onlyEl = modal.querySelector('#customPricesOverridesOnly');
@@ -182,6 +255,7 @@ export function openCustomPricesModal() {
 }
 
 export function closeCustomPricesModal() {
+  _draftCustomPrices = null;
   const modal = document.getElementById('customPricesModal');
   if (modal) modal.classList.remove('show');
 }
@@ -192,22 +266,34 @@ export function renderCustomPricesList() {
   const listEl = modal.querySelector('#customPricesList');
   if (!listEl) return;
 
-  const customPrices = getCustomPrices();
-  const query = (modal.querySelector('#customPricesSearchInput')?.value || '').trim().toLowerCase();
+  const activePrices = _draftCustomPrices || getCustomPrices();
+  const queryRaw = (modal.querySelector('#customPricesSearchInput')?.value || '').trim().toLowerCase();
+  const queryNorm = queryRaw.replace(/[-_]/g, ' ').replace(/\s+/g, ' ');
+  const queryStripped = queryRaw.replace(/[^a-z0-9]/g, '');
   const overridesOnly = Boolean(modal.querySelector('#customPricesOverridesOnly')?.checked);
 
-  const items = buildCombinedCatalog(customPrices).filter(item => {
-    const hasOverride = customPrices[item.key] !== undefined;
+  const items = buildCombinedCatalog(activePrices).filter(item => {
+    const hasOverride = activePrices[item.key] !== undefined;
     if (overridesOnly && !hasOverride) return false;
-    if (query) {
-      return item.label.toLowerCase().includes(query) || item.category.toLowerCase().includes(query);
+    if (queryNorm) {
+      const labelLower = item.label.toLowerCase();
+      const keyLower = item.key.toLowerCase();
+      const catLower = item.category.toLowerCase();
+      const labelStripped = labelLower.replace(/[^a-z0-9]/g, '');
+      return (
+        labelLower.includes(queryNorm) ||
+        keyLower.includes(queryNorm) ||
+        catLower.includes(queryNorm) ||
+        (queryStripped.length > 0 && labelStripped.includes(queryStripped))
+      );
     }
     return true;
   });
 
+  const savedPrices = getCustomPrices();
   const activeCountEl = modal.querySelector('#customPricesActiveSummary');
   if (activeCountEl) {
-    const totalActive = Object.keys(customPrices).length;
+    const totalActive = Object.keys(savedPrices).length;
     const taxPct = getTaxPercent();
     const parts = [];
     if (totalActive > 0) {
@@ -222,13 +308,13 @@ export function renderCustomPricesList() {
   }
 
   if (items.length === 0) {
-    listEl.innerHTML = `<div class="custom-prices-empty">No items match "${escapeHtml(query || 'filter')}".</div>`;
+    listEl.innerHTML = `<div class="custom-prices-empty">No items match "${escapeHtml(queryRaw || 'filter')}".</div>`;
     return;
   }
 
   listEl.innerHTML = items.map(item => {
     const marketRate = getMarketUnitPrice(item.key) || BASELINE_PRICES[item.key] || 0;
-    const overrideVal = customPrices[item.key];
+    const overrideVal = activePrices[item.key];
     const hasOverride = overrideVal !== undefined;
     const isFree = hasOverride && overrideVal === 0;
     const inputVal = hasOverride ? String(overrideVal) : '';
@@ -276,11 +362,13 @@ export function renderCustomPricesList() {
 }
 
 export function filterCustomPricesList() {
+  captureDraftInputsFromModal();
   renderCustomPricesList();
 }
 
 async function commitCustomPricesChange(nextPrices, { closeModal = false, taxPercent = undefined } = {}) {
   saveCustomPricesConfig(nextPrices);
+  _draftCustomPrices = closeModal ? null : { ...getCustomPrices() };
   if (taxPercent !== undefined) {
     saveTaxPercentConfig(taxPercent);
   }
@@ -314,8 +402,14 @@ export async function handleCustomTaxChange(val) {
 export async function clearCustomPriceRow(itemKey) {
   const cleanKey = String(itemKey || '').toLowerCase().trim();
   if (!cleanKey) return;
+  captureDraftInputsFromModal();
+  if (_draftCustomPrices) delete _draftCustomPrices[cleanKey];
+
   const current = getCustomPrices();
-  if (current[cleanKey] === undefined) return;
+  if (current[cleanKey] === undefined) {
+    renderCustomPricesList();
+    return;
+  }
   const next = { ...current };
   delete next[cleanKey];
   await commitCustomPricesChange(next, { closeModal: false });
@@ -325,23 +419,8 @@ export async function saveCustomPricesFromModal() {
   const modal = document.getElementById('customPricesModal');
   if (!modal) return;
 
-  // Start from existing overrides so filtered-out rows are never accidentally wiped
-  const nextPrices = { ...getCustomPrices() };
-  const inputs = modal.querySelectorAll('.custom-price-field');
-
-  inputs.forEach(input => {
-    const key = String(input.getAttribute('data-item-key') || '').toLowerCase().trim();
-    if (!key || key === 'coins' || key === 'coin') return;
-    const raw = String(input.value || '').trim();
-    if (raw === '') {
-      delete nextPrices[key];
-      return;
-    }
-    const parsed = parseFloat(raw);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      nextPrices[key] = parsed;
-    }
-  });
+  captureDraftInputsFromModal();
+  const nextPrices = { ...(_draftCustomPrices || getCustomPrices()) };
 
   const taxEl = modal.querySelector('#customPricesTaxSelect');
   const nextTax = taxEl ? taxEl.value : undefined;
@@ -353,5 +432,6 @@ export async function resetCustomPricesToDefault() {
   const modal = document.getElementById('customPricesModal');
   const taxEl = modal ? modal.querySelector('#customPricesTaxSelect') : null;
   if (taxEl) taxEl.value = '0';
+  _draftCustomPrices = {};
   await commitCustomPricesChange({}, { closeModal: false, taxPercent: 0 });
 }

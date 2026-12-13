@@ -27,7 +27,8 @@ import {
   clearCustomPriceRow,
   handleCustomTaxChange,
   saveCustomPricesFromModal,
-  resetCustomPricesToDefault
+  resetCustomPricesToDefault,
+  buildCombinedCatalog
 } from '../js/modal-custom-prices.js';
 
 console.log('🧪 Starting Custom Resource Prices Verification Tests...\n');
@@ -427,6 +428,68 @@ console.log('Test 6: Verifying SAVE IN CLOUD payload excludes customPrices & tax
   assert.strictEqual(state.globalData.chores[0].cost, 0);
 
   console.log('✅ TEST 6 PASSED: DB payload isolated cleanly; manual userCost & UI state preserved.\n');
+}
+
+// Test 7: Catalog excludes Chores tasks & includes SFL_RECIPES items for Search
+console.log('Test 7: Verifying Custom Prices catalog excludes chores and includes recipe items & flexible search...');
+{
+  state.priceMap = { ...BASELINE_PRICES };
+  state.globalData = {
+    deliveries: [],
+    archiveDeliveries: [],
+    bounties: [
+      { id: 'b_reg', name: 'Blue Daffodil' },
+      { id: 'b_anim', name: 'Chicken', level: 3 }
+    ],
+    chores: [
+      { id: 'c_1', name: 'Fish 90 times', task: 'Fish 90 times', items: { wood: 5 } },
+      { id: 'c_2', name: 'Harvest Beetroots 200 times' }
+    ]
+  };
+
+  const catalog = buildCombinedCatalog({});
+  const keys = new Set(catalog.map(c => c.key));
+
+  // Chores must NEVER appear in Custom Prices catalog
+  assert.strictEqual(keys.has('fish 90 times'), false, 'Chore task must NOT appear in catalog');
+  assert.strictEqual(keys.has('harvest beetroots 200 times'), false, 'Chore task must NOT appear in catalog');
+  assert.strictEqual(keys.has('chicken'), false, 'Animal bounty must NOT appear in catalog');
+
+  // Craftables / recipes / fish / foods / flowers MUST appear so search works
+  assert.strictEqual(keys.has('pickaxe'), true, 'Pickaxe must be searchable');
+  assert.strictEqual(keys.has('pumpkin soup'), true, 'Pumpkin Soup must be searchable');
+  assert.strictEqual(keys.has('cheese'), true, 'Cheese must be searchable');
+  assert.strictEqual(keys.has('blue daffodil'), true, 'Blue Daffodil must be searchable');
+  assert.strictEqual(keys.has('oyster'), true, 'Oyster must be searchable');
+  assert.strictEqual(keys.has('sunflower'), true, 'Sunflower must be searchable');
+
+  // Search filter test for "pumpkinsoup" (unspaced query) & "pickaxe"
+  let renderedHtml = '';
+  const searchBox = { value: 'pumpkinsoup' };
+  const modalMock = {
+    classList: { add() {}, remove() {} },
+    querySelector: (sel) => {
+      if (sel === '#customPricesSearchInput') return searchBox;
+      if (sel === '#customPricesOverridesOnly') return { checked: false };
+      if (sel === '#customPricesList') return { set innerHTML(v) { renderedHtml = v; }, get innerHTML() { return renderedHtml; } };
+      if (sel === '#customPricesActiveSummary') return { textContent: '' };
+      if (sel === '#customPricesTaxSelect') return { value: '0' };
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+  globalThis.document = {
+    getElementById: (id) => id === 'customPricesModal' ? modalMock : null
+  };
+
+  filterCustomPricesList();
+  assert.ok(renderedHtml.includes('Pumpkin Soup'), 'Unspaced search "pumpkinsoup" must find Pumpkin Soup');
+
+  searchBox.value = 'fish 90 times';
+  filterCustomPricesList();
+  assert.strictEqual(renderedHtml.includes('Fish 90 Times'), false, 'Chore must never show up in search results');
+
+  console.log('✅ TEST 7 PASSED: Chores excluded and full recipe catalog searchable.\n');
 }
 
 console.log('🎉 ALL CUSTOM RESOURCE PRICES TESTS PASSED WITH 100% SUCCESS! 🚀');
