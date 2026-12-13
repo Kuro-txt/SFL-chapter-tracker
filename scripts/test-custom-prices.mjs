@@ -2,6 +2,8 @@ import assert from 'assert';
 import {
   BASELINE_PRICES,
   sanitizeCustomPrices,
+  sanitizeTaxPercent,
+  getTaxMultiplier,
   getDirectMarketPrice,
   getItemUnitPrice,
   doesItemUseCustomPrices,
@@ -11,6 +13,8 @@ import {
   state,
   getCustomPrices,
   saveCustomPricesConfig,
+  getTaxPercent,
+  saveTaxPercentConfig,
   applyCustomPricesToItems,
   recomputeCoinCosts
 } from '../js/state.js';
@@ -18,6 +22,7 @@ import {
   openCustomPricesModal,
   filterCustomPricesList,
   clearCustomPriceRow,
+  handleCustomTaxChange,
   saveCustomPricesFromModal,
   resetCustomPricesToDefault
 } from '../js/modal-custom-prices.js';
@@ -199,9 +204,91 @@ console.log('Test 4: Verifying Custom Prices modal save, row clear, and reset...
 
   await resetCustomPricesToDefault();
   assert.deepStrictEqual(getCustomPrices(), {});
+  assert.strictEqual(getTaxPercent(), 0);
   assert.strictEqual(elements.customPricesCountBadge.style.display, 'none');
 
   console.log('✅ TEST 4 PASSED: Modal save, single-row clear, and reset all verified.\n');
+}
+
+// Test 5: Market Tax % deduction across all tasks, 0% no-op, idempotency & composition
+console.log('Test 5: Verifying Tax % deduction (cost - tax%), 0% unchanged, and idempotency...');
+{
+  assert.strictEqual(sanitizeTaxPercent(-5), 0);
+  assert.strictEqual(sanitizeTaxPercent(0), 0);
+  assert.strictEqual(sanitizeTaxPercent(2.5), 2.5);
+  assert.strictEqual(sanitizeTaxPercent(150), 100);
+  assert.strictEqual(getTaxMultiplier(0), 1);
+  assert.strictEqual(getTaxMultiplier(10), 0.9);
+  assert.strictEqual(getTaxMultiplier(25), 0.75);
+
+  state.priceMap = { ...BASELINE_PRICES, sfl_coin_rate: 1000, coins: 0.001, coin: 0.001 };
+  state.globalData = {
+    deliveries: [
+      {
+        id: 'd_tax',
+        itemDetails: [
+          { name: 'Stone', qty: 10, unitPrice: 0.1, lineCost: 1.0 },
+          { name: 'Coins', qty: 500, unitPrice: 0.001, lineCost: 0.5 }
+        ],
+        itemsCost: 1.5,
+        cost: 1.5
+      }
+    ],
+    archiveDeliveries: [
+      {
+        id: 'd_manual_tax',
+        from: 'bert',
+        name: 'bert',
+        completed: true,
+        checked: true,
+        isCustomCost: true,
+        userCost: 2.0,
+        itemDetails: [{ name: 'Wood', qty: 10, unitPrice: 0.1, lineCost: 1.0 }],
+        itemsCost: 2.0,
+        cost: 2.0
+      }
+    ],
+    bounties: [{ id: 'b_tax', name: 'Eggplant', cost: 1.0, itemsCost: 1.0 }],
+    chores: [{ id: 'c_tax', items: { wood: 10 }, cost: 0.2, itemsCost: 0.2 }]
+  };
+
+  // 0% tax leaves task costs unchanged
+  saveCustomPricesConfig({ wood: 0.02 });
+  saveTaxPercentConfig(0);
+  applyCustomPricesToItems();
+  assert.ok(Math.abs(state.globalData.deliveries[0].cost - 1.5) < 1e-9);
+  assert.ok(Math.abs(state.globalData.bounties[0].cost - 1.0) < 1e-9);
+  assert.ok(Math.abs(state.globalData.chores[0].cost - 0.2) < 1e-9);
+
+  // 10% tax subtracts 10% from all non-manual tasks
+  const taxBadge = { textContent: '', style: {} };
+  globalThis.document = {
+    getElementById: (id) => id === 'customPricesCountBadge' ? taxBadge : null
+  };
+  await handleCustomTaxChange('10');
+  assert.strictEqual(getTaxPercent(), 10);
+  assert.ok(Math.abs(state.globalData.deliveries[0].cost - 1.35) < 1e-9); // 1.5 * 0.9
+  assert.ok(Math.abs(state.globalData.bounties[0].cost - 0.9) < 1e-9); // 1.0 * 0.9
+  assert.ok(Math.abs(state.globalData.chores[0].cost - 0.18) < 1e-9); // 0.2 * 0.9
+  assert.strictEqual(state.globalData.archiveDeliveries[0].cost, 2.0); // Manual override unchanged
+
+  // Idempotency: re-applying 10% tax does NOT double-deduct (must stay 1.35, not 1.215)
+  applyCustomPricesToItems();
+  assert.ok(Math.abs(state.globalData.deliveries[0].cost - 1.35) < 1e-9);
+  assert.ok(Math.abs(state.globalData.bounties[0].cost - 0.9) < 1e-9);
+
+  // 2.5% tax works accurately
+  await handleCustomTaxChange('2.5');
+  assert.ok(Math.abs(state.globalData.deliveries[0].cost - 1.4625) < 1e-9); // 1.5 * 0.975
+  assert.ok(Math.abs(state.globalData.bounties[0].cost - 0.975) < 1e-9);
+
+  // Reverting to 0% restores exact original costs
+  await handleCustomTaxChange('0');
+  assert.ok(Math.abs(state.globalData.deliveries[0].cost - 1.5) < 1e-9);
+  assert.ok(Math.abs(state.globalData.bounties[0].cost - 1.0) < 1e-9);
+  assert.ok(Math.abs(state.globalData.chores[0].cost - 0.2) < 1e-9);
+
+  console.log('✅ TEST 5 PASSED: Tax % deduction, 0% no-op, idempotency, and rollback verified.\n');
 }
 
 console.log('🎉 ALL CUSTOM RESOURCE PRICES TESTS PASSED WITH 100% SUCCESS! 🚀');

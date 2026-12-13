@@ -24,6 +24,7 @@ export {
   closeCustomPricesModal,
   filterCustomPricesList,
   clearCustomPriceRow,
+  handleCustomTaxChange,
   saveCustomPricesFromModal,
   resetCustomPricesToDefault,
   updateCustomPricesBadge

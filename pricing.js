@@ -270,14 +270,30 @@ export function doesItemUseCustomPrices(itemName, customPrices, depth = 0) {
   return false;
 }
 
+/** Clamps and validates a tax percentage between 0 and 100. */
+export function sanitizeTaxPercent(val) {
+  if (val === '' || val === null || val === undefined) return 0;
+  const num = typeof val === 'number' ? val : parseFloat(val);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(100, num);
+}
+
+/** Returns the cost multiplier for a tax discount (e.g. 10% tax -> 0.9, 0% -> 1). */
+export function getTaxMultiplier(taxPercent = 0) {
+  const pct = sanitizeTaxPercent(taxPercent);
+  return pct === 0 ? 1 : (1 - pct / 100);
+}
+
 /**
- * Re-prices a single delivery, bounty, or chore using market priceMap + customPrices.
+ * Re-prices a single delivery, bounty, or chore using market priceMap + customPrices + taxPercent.
+ * Effective cost = baseCost * (1 - taxPercent / 100).
  * Preserves manual userCost/isCustomCost edits and snapshots baseline market prices for clean rollback.
  */
-export function recomputeTaskCost(item, priceMap = {}, customPrices = {}) {
+export function recomputeTaskCost(item, priceMap = {}, customPrices = {}, taxPercent = 0) {
   if (!item || item.isCustomCost || item.userCost !== undefined) return;
   const cleanCustom = sanitizeCustomPrices(customPrices);
   const effectivePriceMap = { ...BASELINE_PRICES, ...(priceMap || {}) };
+  const taxMult = getTaxMultiplier(taxPercent);
 
   if (Array.isArray(item.itemDetails) && item.itemDetails.length > 0) {
     item.itemDetails.forEach(det => {
@@ -287,8 +303,9 @@ export function recomputeTaskCost(item, priceMap = {}, customPrices = {}) {
 
       if (cName === 'coins' || cName === 'coin') {
         const coinPrice = getDirectMarketPrice('coins', effectivePriceMap, null);
-        det.unitPrice = coinPrice;
-        det.lineCost = qty * coinPrice;
+        const taxedUnit = coinPrice * taxMult;
+        det.unitPrice = taxedUnit;
+        det.lineCost = qty * taxedUnit;
         return;
       }
 
@@ -296,32 +313,58 @@ export function recomputeTaskCost(item, priceMap = {}, customPrices = {}) {
         det.marketUnitPrice = det.unitPrice;
       }
 
+      let baseUnit = det.marketUnitPrice !== undefined ? det.marketUnitPrice : (det.unitPrice || 0);
       if (doesItemUseCustomPrices(det.name, cleanCustom)) {
-        const customUnit = getItemUnitPrice(det.name, effectivePriceMap, cleanCustom);
-        det.unitPrice = customUnit;
-        det.lineCost = qty * customUnit;
-      } else if (det.marketUnitPrice !== undefined) {
-        det.unitPrice = det.marketUnitPrice;
-        det.lineCost = qty * det.marketUnitPrice;
+        baseUnit = getItemUnitPrice(det.name, effectivePriceMap, cleanCustom);
       }
+
+      const taxedUnit = baseUnit * taxMult;
+      det.unitPrice = taxedUnit;
+      det.lineCost = qty * taxedUnit;
     });
 
     const totalCost = item.itemDetails.reduce((sum, d) => sum + (d.lineCost || 0), 0);
     item.itemsCost = totalCost;
     item.cost = totalCost;
+  } else if (item.items && typeof item.items === 'object' && Object.keys(item.items).length > 0) {
+    if (item.marketCost === undefined) {
+      const existingCost = typeof item.itemsCost === 'number' ? item.itemsCost : (typeof item.cost === 'number' ? item.cost : 0);
+      item.marketCost = existingCost;
+    }
+
+    const entries = Object.entries(item.items);
+    const hasCustomOrCoins = entries.some(([ing]) => {
+      const cleanIng = String(ing || '').toLowerCase().trim();
+      return cleanIng === 'coins' || cleanIng === 'coin' || doesItemUseCustomPrices(ing, cleanCustom);
+    });
+
+    if (hasCustomOrCoins) {
+      let baseSum = 0;
+      entries.forEach(([ingName, qty]) => {
+        const numQty = typeof qty === 'number' ? qty : parseFloat(qty) || 0;
+        baseSum += getItemUnitPrice(ingName, effectivePriceMap, cleanCustom) * numQty;
+      });
+      const taxedTotal = baseSum * taxMult;
+      item.itemsCost = taxedTotal;
+      item.cost = taxedTotal;
+    } else if (item.marketCost !== undefined) {
+      const taxedTotal = item.marketCost * taxMult;
+      item.itemsCost = taxedTotal;
+      item.cost = taxedTotal;
+    }
   } else if (item.name) {
     if (item.marketCost === undefined) {
       const existingCost = typeof item.itemsCost === 'number' ? item.itemsCost : (typeof item.cost === 'number' ? item.cost : 0);
       item.marketCost = existingCost;
     }
 
+    let baseCost = item.marketCost !== undefined ? item.marketCost : (item.itemsCost || item.cost || 0);
     if (doesItemUseCustomPrices(item.name, cleanCustom)) {
-      const customCost = getItemUnitPrice(item.name, effectivePriceMap, cleanCustom);
-      item.itemsCost = customCost;
-      item.cost = customCost;
-    } else if (item.marketCost !== undefined) {
-      item.itemsCost = item.marketCost;
-      item.cost = item.marketCost;
+      baseCost = getItemUnitPrice(item.name, effectivePriceMap, cleanCustom);
     }
+
+    const taxedCost = baseCost * taxMult;
+    item.itemsCost = taxedCost;
+    item.cost = taxedCost;
   }
 }

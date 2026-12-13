@@ -6,6 +6,8 @@ import {
   formatSFL,
   getCustomPrices,
   saveCustomPricesConfig,
+  getTaxPercent,
+  saveTaxPercentConfig,
   applyCustomPricesToItems,
   getMarketUnitPrice
 } from './state.js';
@@ -143,14 +145,21 @@ function buildCombinedCatalog(customPrices) {
   return Array.from(byKey.values());
 }
 
-/** Updates the active override counter badge in the main toolbar. */
+/** Updates the active override & tax counter badge in the main toolbar. */
 export function updateCustomPricesBadge() {
   if (typeof document === 'undefined') return;
   const count = Object.keys(getCustomPrices()).length;
+  const taxPct = getTaxPercent();
   const badge = document.getElementById('customPricesCountBadge');
   if (badge) {
-    if (count > 0) {
+    if (count > 0 && taxPct > 0) {
+      badge.textContent = `${count} • -${taxPct}%`;
+      badge.style.display = 'inline-flex';
+    } else if (count > 0) {
       badge.textContent = String(count);
+      badge.style.display = 'inline-flex';
+    } else if (taxPct > 0) {
+      badge.textContent = `-${taxPct}%`;
       badge.style.display = 'inline-flex';
     } else {
       badge.style.display = 'none';
@@ -165,6 +174,8 @@ export function openCustomPricesModal() {
   if (searchEl) searchEl.value = '';
   const onlyEl = modal.querySelector('#customPricesOverridesOnly');
   if (onlyEl) onlyEl.checked = false;
+  const taxEl = modal.querySelector('#customPricesTaxSelect');
+  if (taxEl) taxEl.value = String(getTaxPercent());
 
   renderCustomPricesList();
   modal.classList.add('show');
@@ -197,8 +208,16 @@ export function renderCustomPricesList() {
   const activeCountEl = modal.querySelector('#customPricesActiveSummary');
   if (activeCountEl) {
     const totalActive = Object.keys(customPrices).length;
-    activeCountEl.textContent = totalActive > 0
-      ? `${totalActive} active override${totalActive === 1 ? '' : 's'} (saved locally in browser)`
+    const taxPct = getTaxPercent();
+    const parts = [];
+    if (totalActive > 0) {
+      parts.push(`${totalActive} active override${totalActive === 1 ? '' : 's'}`);
+    }
+    if (taxPct > 0) {
+      parts.push(`Tax -${taxPct}% on all tasks`);
+    }
+    activeCountEl.textContent = parts.length > 0
+      ? `${parts.join(' • ')} (saved locally in browser)`
       : 'No overrides active — all items using market rates';
   }
 
@@ -260,8 +279,11 @@ export function filterCustomPricesList() {
   renderCustomPricesList();
 }
 
-async function commitCustomPricesChange(nextPrices, { closeModal = false } = {}) {
+async function commitCustomPricesChange(nextPrices, { closeModal = false, taxPercent = undefined } = {}) {
   saveCustomPricesConfig(nextPrices);
+  if (taxPercent !== undefined) {
+    saveTaxPercentConfig(taxPercent);
+  }
   applyCustomPricesToItems();
   updateCustomPricesBadge();
 
@@ -270,6 +292,18 @@ async function commitCustomPricesChange(nextPrices, { closeModal = false } = {})
   } else {
     renderCustomPricesList();
   }
+
+  try {
+    const { recalculateAll } = await import('./render.js');
+    recalculateAll();
+  } catch (e) {}
+}
+
+export async function handleCustomTaxChange(val) {
+  saveTaxPercentConfig(val);
+  applyCustomPricesToItems();
+  updateCustomPricesBadge();
+  renderCustomPricesList();
 
   try {
     const { recalculateAll } = await import('./render.js');
@@ -309,9 +343,15 @@ export async function saveCustomPricesFromModal() {
     }
   });
 
-  await commitCustomPricesChange(nextPrices, { closeModal: true });
+  const taxEl = modal.querySelector('#customPricesTaxSelect');
+  const nextTax = taxEl ? taxEl.value : undefined;
+
+  await commitCustomPricesChange(nextPrices, { closeModal: true, taxPercent: nextTax });
 }
 
 export async function resetCustomPricesToDefault() {
-  await commitCustomPricesChange({}, { closeModal: false });
+  const modal = document.getElementById('customPricesModal');
+  const taxEl = modal ? modal.querySelector('#customPricesTaxSelect') : null;
+  if (taxEl) taxEl.value = '0';
+  await commitCustomPricesChange({}, { closeModal: false, taxPercent: 0 });
 }

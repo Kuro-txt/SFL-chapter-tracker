@@ -1,6 +1,7 @@
 import {
   BASELINE_PRICES,
   sanitizeCustomPrices,
+  sanitizeTaxPercent,
   recomputeTaskCost,
   getItemUnitPrice
 } from '../pricing.js';
@@ -11,7 +12,8 @@ export const state = {
   activeColumnType: null,
   currentVaultData: null,
   priceMap: { ...BASELINE_PRICES },
-  customPrices: null
+  customPrices: null,
+  taxPercent: null
 };
 
 export const SFL_FLOWER_ITEMS = new Set([
@@ -166,6 +168,35 @@ export function saveCustomPricesConfig(map) {
   return sanitized;
 }
 
+/** Returns sanitized tax percentage (0..100) from memory / localStorage. */
+export function getTaxPercent() {
+  if (typeof state.taxPercent === 'number' && Number.isFinite(state.taxPercent)) {
+    return sanitizeTaxPercent(state.taxPercent);
+  }
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('sfl_custom_tax_percent') : null;
+    if (raw !== null) {
+      const parsed = sanitizeTaxPercent(raw);
+      state.taxPercent = parsed;
+      return parsed;
+    }
+  } catch (e) {}
+  state.taxPercent = 0;
+  return 0;
+}
+
+/** Saves sanitized tax percentage strictly to client memory + localStorage (zero DB impact). */
+export function saveTaxPercentConfig(val) {
+  const sanitized = sanitizeTaxPercent(val);
+  state.taxPercent = sanitized;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('sfl_custom_tax_percent', String(sanitized));
+    }
+  } catch (e) {}
+  return sanitized;
+}
+
 /** Resolves market unit price for an item from state.priceMap (and recipes fallback). */
 export function getMarketUnitPrice(itemName) {
   if (!itemName) return 0;
@@ -195,9 +226,10 @@ function forEachTaskRecord(fn) {
   });
 }
 
-/** Re-prices all non-manually-locked deliveries, bounties, and chores using active custom prices. */
+/** Re-prices all non-manually-locked deliveries, bounties, and chores using active custom prices & tax %. */
 export function applyCustomPricesToItems() {
   const customPrices = getCustomPrices();
+  const taxPercent = getTaxPercent();
   const ratio = getCoinRatio();
   const isFree = ratio === 0;
   const effectivePriceMap = {
@@ -207,7 +239,7 @@ export function applyCustomPricesToItems() {
     coins: isFree ? 0 : (1 / ratio),
     coin: isFree ? 0 : (1 / ratio)
   };
-  forEachTaskRecord(item => recomputeTaskCost(item, effectivePriceMap, customPrices));
+  forEachTaskRecord(item => recomputeTaskCost(item, effectivePriceMap, customPrices, taxPercent));
 }
 
 export function getActiveBoostsCostSfl() {
@@ -585,44 +617,8 @@ export function recomputeCoinCosts(ratio) {
   state.priceMap['coin'] = newCoinPrice;
 
   const customPrices = getCustomPrices();
-
-  function updateItem(item) {
-    if (!item) return;
-    let hasCoinItem = false;
-    if (Array.isArray(item.itemDetails) && item.itemDetails.length > 0) {
-      item.itemDetails.forEach(det => {
-        const cName = (det.name || '').toLowerCase().trim();
-        if (cName === 'coins' || cName === 'coin') {
-          hasCoinItem = true;
-          det.unitPrice = newCoinPrice;
-          det.lineCost = (typeof det.qty === 'number' ? det.qty : parseFloat(det.qty) || 0) * newCoinPrice;
-        }
-      });
-      if (hasCoinItem && !item.isCustomCost && item.userCost === undefined) {
-        const totalCost = item.itemDetails.reduce((sum, d) => sum + (d.lineCost || 0), 0);
-        item.itemsCost = totalCost;
-        item.cost = totalCost;
-      }
-    } else if (item.items && typeof item.items === 'object') {
-      Object.entries(item.items).forEach(([ingName, qty]) => {
-        const cName = ingName.toLowerCase().trim();
-        if (cName === 'coins' || cName === 'coin') {
-          hasCoinItem = true;
-          if (!item.isCustomCost && item.userCost === undefined) {
-            const numQty = typeof qty === 'number' ? qty : parseFloat(qty) || 0;
-            const coinCost = numQty * newCoinPrice;
-            item.itemsCost = coinCost;
-            item.cost = coinCost;
-          }
-        }
-      });
-    }
-    if (Object.keys(customPrices).length > 0) {
-      recomputeTaskCost(item, state.priceMap, customPrices);
-    }
-  }
-
-  forEachTaskRecord(updateItem);
+  const taxPercent = getTaxPercent();
+  forEachTaskRecord(item => recomputeTaskCost(item, state.priceMap, customPrices, taxPercent));
 }
 
 export function preserveCustomDeliveryEdits(targetDeliveries, sourceDeliveries) {

@@ -46,6 +46,7 @@ import {
   closeCustomPricesModal,
   filterCustomPricesList,
   clearCustomPriceRow,
+  handleCustomTaxChange,
   saveCustomPricesFromModal,
   resetCustomPricesToDefault,
   updateCustomPricesBadge
@@ -99,7 +100,7 @@ import {
   setPlannerTrackTix,
   togglePlannerStackedDeliveries
 } from './projections.js';
-import { state, checkAndAutoClaimDailyLogin, handleDailyLoginToggle, recomputeCoinCosts } from './state.js';
+import { state, checkAndAutoClaimDailyLogin, handleDailyLoginToggle, recomputeCoinCosts, applyCustomPricesToItems, getTaxPercent } from './state.js';
 import { calculateTrackTickets } from './chapter-tracks.js';
 
 // ==========================================
@@ -269,6 +270,7 @@ window.openCustomPricesModal = openCustomPricesModal;
 window.closeCustomPricesModal = closeCustomPricesModal;
 window.filterCustomPricesList = filterCustomPricesList;
 window.clearCustomPriceRow = clearCustomPriceRow;
+window.handleCustomTaxChange = handleCustomTaxChange;
 window.saveCustomPricesFromModal = saveCustomPricesFromModal;
 window.resetCustomPricesToDefault = resetCustomPricesToDefault;
 
@@ -708,6 +710,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateCurrentWeekBadge();
   setInterval(updateChapterCountdown, 60000);
   initLeaderboardRank();
+  const taxSelectEl = document.getElementById('customPricesTaxSelect');
+  if (taxSelectEl) taxSelectEl.value = String(getTaxPercent());
   updateCustomPricesBadge();
+  applyCustomPricesToItems();
   recalculateAll();
 });

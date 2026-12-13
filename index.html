@@ -857,8 +857,8 @@
         </p>
 
         <div class="custom-prices-tax-section">
-          <label for="customPricesTaxSelect" class="custom-prices-tax-label">🧾 Tax:</label>
-          <select id="customPricesTaxSelect" class="custom-prices-tax-select">
+          <label for="customPricesTaxSelect" class="custom-prices-tax-label" title="Subtracts this market tax percentage from the SFL cost of every task (0% leaves cost unchanged)">🧾 Tax:</label>
+          <select id="customPricesTaxSelect" class="custom-prices-tax-select" onchange="handleCustomTaxChange(this.value)">
             <option value="0">0%</option>
             <option value="2.5">2.5%</option>
             <option value="5">5%</option>
