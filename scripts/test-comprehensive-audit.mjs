@@ -156,7 +156,7 @@ const targetedIds = [
   'statTotalTickets', 'statTotalCost', 'statTotalRatio',
   'saveCloudBtn', 'modalSaveCloudBtn',
   'customPricesModal', 'customPricesSearchInput', 'customPricesOverridesOnly',
-  'customPricesActiveSummary', 'customPricesList', 'customPricesCountBadge'
+  'customPricesActiveSummary', 'customPricesList', 'customPricesCountBadge', 'customPricesTaxSelect'
 ];
 
 const missingIds = [];

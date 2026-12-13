@@ -7200,6 +7200,35 @@ body.dark-mode .bounty-bonus-reward {
   flex-wrap: wrap;
 }
 
+.custom-prices-tax-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #D2B48C;
+  background: #FFFDF7;
+}
+
+.custom-prices-tax-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5C4033;
+}
+
+.custom-prices-tax-select {
+  padding: 5px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1.5px solid #C49A6C;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #4A3525;
+  cursor: pointer;
+}
+
 .custom-prices-search {
   flex: 1;
   min-width: 180px;
@@ -7399,6 +7428,21 @@ body.dark-mode .custom-price-unit {
 }
 
 body.dark-mode .custom-price-field {
+  background: #1E293B;
+  border-color: #475569;
+  color: #F8FAFC;
+}
+
+body.dark-mode .custom-prices-tax-section {
+  background: #0F172A;
+  border-color: #334155;
+}
+
+body.dark-mode .custom-prices-tax-label {
+  color: #CBD5E1;
+}
+
+body.dark-mode .custom-prices-tax-select {
   background: #1E293B;
   border-color: #475569;
   color: #F8FAFC;
