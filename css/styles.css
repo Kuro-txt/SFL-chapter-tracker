@@ -7175,5 +7175,234 @@ body.dark-mode .bounty-bonus-reward {
   color: #FDE68A;
 }
 
+/* ========================================================
+   CUSTOM RESOURCE PRICES MODAL
+   ======================================================== */
+.custom-prices-toolbar-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 900;
+  border-radius: 999px;
+  background: #F59E0B;
+  color: #FFFFFF;
+  margin-left: 4px;
+}
+
+.custom-prices-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.custom-prices-search {
+  flex: 1;
+  min-width: 180px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 2px solid #C49A6C;
+  border-radius: 8px;
+  background: #FFFDF7;
+  color: #4A3525;
+}
+
+.custom-prices-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #5C4033;
+  cursor: pointer;
+}
+
+.custom-prices-summary {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #78350F;
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.custom-prices-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.custom-prices-empty {
+  text-align: center;
+  padding: 20px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8C7853;
+}
+
+.custom-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px solid #D2B48C;
+  background: #FFFDF7;
+}
+
+.custom-price-row.has-override {
+  border-color: #F59E0B;
+  background: #FFFBEB;
+}
+
+.custom-price-item-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.custom-price-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.custom-price-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: #4A3525;
+}
+
+.custom-price-cat {
+  font-size: 10px;
+  font-weight: 800;
+  color: #8C7853;
+  background: #F5EFE6;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.custom-price-badge {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #92400E;
+  background: #FDE68A;
+  border: 1px solid #F59E0B;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.custom-price-badge.free {
+  color: #166534;
+  background: #DCFCE7;
+  border-color: #4ADE80;
+}
+
+.custom-price-market {
+  font-size: 11px;
+  font-weight: 700;
+  color: #78350F;
+}
+
+.custom-price-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.custom-price-field {
+  width: 96px;
+  padding: 5px 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+  border: 1.5px solid #C49A6C;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #4A3525;
+}
+
+.custom-price-unit {
+  font-size: 11px;
+  font-weight: 800;
+  color: #78350F;
+}
+
+.custom-price-clear-btn {
+  padding: 4px 7px !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+}
+
+.custom-price-clear-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Dark mode overrides */
+body.dark-mode .custom-prices-search {
+  background: #0F172A;
+  border-color: #334155;
+  color: #F8FAFC;
+}
+
+body.dark-mode .custom-prices-filter-toggle {
+  color: #CBD5E1;
+}
+
+body.dark-mode .custom-prices-summary {
+  background: rgba(180, 83, 9, 0.25);
+  border-color: #B45309;
+  color: #FDE68A;
+}
+
+body.dark-mode .custom-price-row {
+  background: #0F172A;
+  border-color: #334155;
+}
+
+body.dark-mode .custom-price-row.has-override {
+  background: rgba(180, 83, 9, 0.16);
+  border-color: #D97706;
+}
+
+body.dark-mode .custom-price-name-line {
+  color: #F1F5F9;
+}
+
+body.dark-mode .custom-price-cat {
+  background: #1E293B;
+  color: #94A3B8;
+}
+
+body.dark-mode .custom-price-market,
+body.dark-mode .custom-price-unit {
+  color: #94A3B8;
+}
+
+body.dark-mode .custom-price-field {
+  background: #1E293B;
+  border-color: #475569;
+  color: #F8FAFC;
+}
+
 
 

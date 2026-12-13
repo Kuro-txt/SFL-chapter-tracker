@@ -1,0 +1,327 @@
+import { SFL_RECIPES } from './recipes.js';
+
+// Standard baseline fallback prices for core game resources to guarantee recipes never calculate to 0.000 SFL
+export const BASELINE_PRICES = {
+  // Core Resources
+  "wood": 0.01458541,
+  "stone": 0.02585,
+  "iron": 0.0701,
+  "gold": 0.2882,
+  "crimstone": 0.6689,
+  "obsidian": 15.1,
+  "sunstone": 0.250,
+  "oil": 0.015,
+  "sand": 0.005,
+  "salt": 0.00571184,
+
+  // Animals & Products
+  "egg": 0.02998661,
+  "eggs": 0.02998661,
+  "milk": 0.08987917,
+  "wool": 0.05914938,
+  "merino wool": 0.007674,
+  "merinowool": 0.007674,
+  "leather": 0.07824,
+  "feather": 0.0052,
+  "honey": 0.1049,
+
+  // Crops
+  "sunflower": 0.00019987,
+  "potato": 0.000235,
+  "pumpkin": 0.00070173,
+  "carrot": 0.0014494,
+  "cabbage": 0.001453,
+  "beetroot": 0.005788,
+  "cauliflower": 0.00863867,
+  "parsnip": 0.0109986,
+  "eggplant": 0.0083,
+  "corn": 0.015,
+  "radish": 0.0096,
+  "wheat": 0.016593,
+  "kale": 0.022428,
+  "barley": 0.021274,
+  "soybean": 0.002296,
+  "rice": 0.30348,
+  "olive": 0.38898,
+  "rhubarb": 0.000539,
+  "zucchini": 0.000548,
+  "yam": 0.0023062,
+  "broccoli": 0.002488,
+  "pepper": 0.005898,
+  "onion": 0.01333,
+  "turnip": 0.01419871,
+  "artichoke": 0.01126667,
+
+  // Fruits
+  "apple": 0.021855,
+  "banana": 0.021968,
+  "orange": 0.01556667,
+  "blueberry": 0.0189,
+  "tomato": 0.007218,
+  "lemon": 0.009472,
+  "grape": 0.2344,
+
+  // Exotics & Foraging
+  "duskberry": 0.8865,
+  "lunara": 0.4978,
+  "celestine": 0.176,
+  "ruffroot": 0.41485,
+  "chewed bone": 0.38895,
+  "heart leaf": 0.407,
+  "moonfur": 3.2929,
+  "ribbon": 0.4,
+  "dewberry": 0.40556667,
+  "wild grass": 0.4016,
+  "frost pebble": 0.38388,
+  "saltwort": 0.049996,
+
+  // Baits & Fish
+  "capsule bait": 0.02258,
+  "umbrella bait": 0.0177,
+  "crimson baitfish": 0.0299,
+
+  // Emblems
+  "goblin emblem": 0.050385,
+  "bumpkin emblem": 0.0496955,
+  "sunflorian emblem": 0.05142,
+  "nightshade emblem": 0.043975
+};
+
+/** Normalizes seasonal/variant prefixes and suffixes on Sunflower Land item names. */
+export function cleanItemName(name) {
+  if (!name) return '';
+  return String(name).toLowerCase()
+    .replace(/\b(spring|summer|autumn|winter)\b/g, '')
+    .replace(/\s+[ab]$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Validates and normalizes a user custom resource prices map (allows explicit 0, excludes coins). */
+export function sanitizeCustomPrices(map) {
+  if (!map || typeof map !== 'object') return {};
+  const result = {};
+  for (const [rawKey, rawVal] of Object.entries(map)) {
+    const clean = String(rawKey || '').toLowerCase().trim();
+    if (!clean || clean === 'coins' || clean === 'coin') continue;
+    if (rawVal === '' || rawVal === null || rawVal === undefined) continue;
+    const num = typeof rawVal === 'number' ? rawVal : parseFloat(rawVal);
+    if (Number.isFinite(num) && num >= 0) {
+      result[clean] = num;
+    }
+  }
+  return result;
+}
+
+function getSearchVariants(name) {
+  const clean = String(name || '').toLowerCase().trim();
+  const baseClean = cleanItemName(clean);
+  const stripped = clean.replace(/[^a-z0-9]/g, '');
+  const baseStripped = baseClean.replace(/[^a-z0-9]/g, '');
+
+  return [
+    clean,
+    stripped,
+    baseClean,
+    baseStripped,
+    clean.replace(/\s+/g, '-'),
+    clean.replace(/\s+/g, '_'),
+    clean + 's',
+    clean + 'es',
+    clean.endsWith('s') ? clean.slice(0, -1) : clean,
+    clean.endsWith('es') ? clean.slice(0, -2) : clean,
+    clean.endsWith('ies') ? clean.slice(0, -3) + 'y' : clean
+  ];
+}
+
+/** Looks up an explicit user custom price override (returns number >= 0, or undefined). */
+export function lookupCustomPrice(name, customPrices) {
+  if (!name || !customPrices || typeof customPrices !== 'object') return undefined;
+  const variants = getSearchVariants(name);
+  for (const v of variants) {
+    if (!v || v === 'coins' || v === 'coin') continue;
+    const val = customPrices[v];
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+      return val;
+    }
+  }
+  return undefined;
+}
+
+/** Resolves direct price checking explicit custom overrides first, then coin ratio / live market rate. */
+export function getDirectMarketPrice(name, priceMap, customPrices = null) {
+  if (!name) return 0;
+  const clean = String(name).toLowerCase().trim();
+
+  if (clean === 'coins' || clean === 'coin') {
+    const isFree = priceMap && (
+      priceMap['sfl_coin_rate'] === 0 ||
+      priceMap['sfl_coin_rate'] === '0' ||
+      priceMap['sfl_coin_rate'] === 'free' ||
+      priceMap['coins'] === 0 ||
+      priceMap['coin'] === 0
+    );
+    if (isFree) return 0;
+    if (priceMap && priceMap['coins'] !== undefined && priceMap['coins'] > 0) return priceMap['coins'];
+    const coinsPerSfl = (priceMap && priceMap['sfl_coin_rate'] && priceMap['sfl_coin_rate'] > 0) ? priceMap['sfl_coin_rate'] : 1000;
+    return 1 / coinsPerSfl;
+  }
+
+  const customOverride = lookupCustomPrice(clean, customPrices);
+  if (customOverride !== undefined) {
+    return customOverride;
+  }
+
+  if (!priceMap) return 0;
+  const searchNames = getSearchVariants(clean);
+  let lowestPrice = 0;
+  for (const v of searchNames) {
+    if (priceMap[v] !== undefined && priceMap[v] > 0) {
+      if (lowestPrice === 0 || priceMap[v] < lowestPrice) {
+        lowestPrice = priceMap[v];
+      }
+    }
+  }
+  return lowestPrice;
+}
+
+function resolveRecipeEntry(name) {
+  const clean = String(name || '').toLowerCase().trim();
+  const stripped = clean.replace(/[^a-z0-9]/g, '');
+  const baseName = cleanItemName(clean);
+  const baseStripped = baseName.replace(/[^a-z0-9]/g, '');
+  return SFL_RECIPES[clean] || SFL_RECIPES[stripped] || SFL_RECIPES[baseName] || SFL_RECIPES[baseStripped] || null;
+}
+
+/** Recursively resolves item unit price using customOverrides -> direct market -> SFL_RECIPES. */
+export function getItemUnitPrice(itemName, priceMap, customPrices = {}, depth = 0) {
+  if (typeof customPrices === 'number') {
+    depth = customPrices;
+    customPrices = {};
+  }
+  if (depth > 6 || !itemName) return 0;
+
+  const customOverride = lookupCustomPrice(itemName, customPrices);
+  if (customOverride !== undefined) {
+    return customOverride;
+  }
+
+  const clean = String(itemName).toLowerCase().trim();
+  const directPrice = getDirectMarketPrice(clean, priceMap, null);
+  if (directPrice > 0) return directPrice;
+
+  const recipe = resolveRecipeEntry(clean);
+  if (recipe) {
+    if (recipe.sfl !== undefined && Object.keys(recipe).length === 1) return recipe.sfl;
+
+    let recipeTotal = 0;
+    const coinsPerSfl = (priceMap && priceMap['sfl_coin_rate'] && priceMap['sfl_coin_rate'] > 0) ? priceMap['sfl_coin_rate'] : 1000;
+    const isFreeCoins = priceMap && (
+      priceMap['sfl_coin_rate'] === 0 ||
+      priceMap['sfl_coin_rate'] === '0' ||
+      priceMap['sfl_coin_rate'] === 'free' ||
+      priceMap['coins'] === 0 ||
+      priceMap['coin'] === 0
+    );
+
+    const ingredients = recipe.ingredients || recipe;
+    if (typeof ingredients === 'object') {
+      Object.entries(ingredients).forEach(([ingName, ingQty]) => {
+        const cleanIng = ingName.toLowerCase().trim();
+        if (cleanIng === 'coins' || cleanIng === 'coin') {
+          if (!isFreeCoins) {
+            recipeTotal += (typeof ingQty === 'number' ? ingQty : parseFloat(ingQty) || 0) / coinsPerSfl;
+          }
+        } else if (cleanIng === 'sfl') {
+          recipeTotal += (typeof ingQty === 'number' ? ingQty : parseFloat(ingQty) || 0);
+        } else if (typeof ingQty === 'number') {
+          recipeTotal += getItemUnitPrice(ingName, priceMap, customPrices, depth + 1) * ingQty;
+        }
+      });
+      const yieldQty = (recipe.yield && typeof recipe.yield === 'number' && recipe.yield > 0) ? recipe.yield : 1;
+      return recipeTotal / yieldQty;
+    }
+  }
+  return 0;
+}
+
+/** Returns true if itemName directly matches customPrices or depends on any overridden ingredient via SFL_RECIPES. */
+export function doesItemUseCustomPrices(itemName, customPrices, depth = 0) {
+  if (depth > 6 || !itemName || !customPrices || typeof customPrices !== 'object') return false;
+  if (Object.keys(customPrices).length === 0) return false;
+
+  if (lookupCustomPrice(itemName, customPrices) !== undefined) {
+    return true;
+  }
+
+  const recipe = resolveRecipeEntry(itemName);
+  if (!recipe) return false;
+
+  const ingredients = recipe.ingredients || recipe;
+  if (typeof ingredients !== 'object') return false;
+
+  for (const [ingName, ingQty] of Object.entries(ingredients)) {
+    const cleanIng = ingName.toLowerCase().trim();
+    if (cleanIng === 'coins' || cleanIng === 'coin' || cleanIng === 'sfl') continue;
+    if (typeof ingQty === 'number' && doesItemUseCustomPrices(ingName, customPrices, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Re-prices a single delivery, bounty, or chore using market priceMap + customPrices.
+ * Preserves manual userCost/isCustomCost edits and snapshots baseline market prices for clean rollback.
+ */
+export function recomputeTaskCost(item, priceMap = {}, customPrices = {}) {
+  if (!item || item.isCustomCost || item.userCost !== undefined) return;
+  const cleanCustom = sanitizeCustomPrices(customPrices);
+  const effectivePriceMap = { ...BASELINE_PRICES, ...(priceMap || {}) };
+
+  if (Array.isArray(item.itemDetails) && item.itemDetails.length > 0) {
+    item.itemDetails.forEach(det => {
+      if (!det || !det.name) return;
+      const qty = typeof det.qty === 'number' ? det.qty : parseFloat(det.qty) || 0;
+      const cName = det.name.toLowerCase().trim();
+
+      if (cName === 'coins' || cName === 'coin') {
+        const coinPrice = getDirectMarketPrice('coins', effectivePriceMap, null);
+        det.unitPrice = coinPrice;
+        det.lineCost = qty * coinPrice;
+        return;
+      }
+
+      if (det.marketUnitPrice === undefined && typeof det.unitPrice === 'number') {
+        det.marketUnitPrice = det.unitPrice;
+      }
+
+      if (doesItemUseCustomPrices(det.name, cleanCustom)) {
+        const customUnit = getItemUnitPrice(det.name, effectivePriceMap, cleanCustom);
+        det.unitPrice = customUnit;
+        det.lineCost = qty * customUnit;
+      } else if (det.marketUnitPrice !== undefined) {
+        det.unitPrice = det.marketUnitPrice;
+        det.lineCost = qty * det.marketUnitPrice;
+      }
+    });
+
+    const totalCost = item.itemDetails.reduce((sum, d) => sum + (d.lineCost || 0), 0);
+    item.itemsCost = totalCost;
+    item.cost = totalCost;
+  } else if (item.name) {
+    if (item.marketCost === undefined) {
+      const existingCost = typeof item.itemsCost === 'number' ? item.itemsCost : (typeof item.cost === 'number' ? item.cost : 0);
+      item.marketCost = existingCost;
+    }
+
+    if (doesItemUseCustomPrices(item.name, cleanCustom)) {
+      const customCost = getItemUnitPrice(item.name, effectivePriceMap, cleanCustom);
+      item.itemsCost = customCost;
+      item.cost = customCost;
+    } else if (item.marketCost !== undefined) {
+      item.itemsCost = item.marketCost;
+      item.cost = item.marketCost;
+    }
+  }
+}

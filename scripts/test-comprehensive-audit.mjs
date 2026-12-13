@@ -13,7 +13,9 @@ const projJsPath = path.join(projectDir, 'js', 'projections.js');
 const projJs = fs.existsSync(projJsPath) ? fs.readFileSync(projJsPath, 'utf8') : '';
 const leadJsPath = path.join(projectDir, 'js', 'leaderboard.js');
 const leadJs = fs.existsSync(leadJsPath) ? fs.readFileSync(leadJsPath, 'utf8') : '';
-const combinedHtmlSources = indexHtml + '\n' + projJs + '\n' + leadJs;
+const customPricesJsPath = path.join(projectDir, 'js', 'modal-custom-prices.js');
+const customPricesJs = fs.existsSync(customPricesJsPath) ? fs.readFileSync(customPricesJsPath, 'utf8') : '';
+const combinedHtmlSources = indexHtml + '\n' + projJs + '\n' + leadJs + '\n' + customPricesJs;
 
 const eventRegex = /\s(on[a-zA-Z]+)=["']([^"']+)["']/g;
 const uniqueHandlers = new Set();
@@ -103,9 +105,19 @@ for (const file of jsFiles) {
   while ((imp = importRegex.exec(code)) !== null) {
     const rawSymbols = imp[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0].trim());
     const relPath = imp[2];
-    const targetFile = path.basename(relPath);
+    const resolvedPath = path.resolve(projectDir, 'js', relPath);
+    let availableExports = exportsMap.get(path.basename(relPath));
 
-    const availableExports = exportsMap.get(targetFile);
+    if (!availableExports && relPath.startsWith('..') && fs.existsSync(resolvedPath)) {
+      const rootCode = fs.readFileSync(resolvedPath, 'utf8');
+      availableExports = new Set();
+      for (const m of rootCode.matchAll(/export\s+(?:async\s+)?function\s+([a-zA-Z0-9_$]+)/g)) availableExports.add(m[1]);
+      for (const m of rootCode.matchAll(/export\s+(?:const|let|var)\s+([a-zA-Z0-9_$]+)/g)) availableExports.add(m[1]);
+      for (const m of rootCode.matchAll(/export\s*\{([^}]+)\}/g)) {
+        m[1].split(',').map(s => s.trim().split(/\s+as\s+/).pop().trim()).forEach(s => { if (s) availableExports.add(s); });
+      }
+    }
+
     if (!availableExports) {
       console.error(`❌ Module ${file} imports from unknown file: ${relPath}`);
       brokenImports++;
@@ -142,7 +154,9 @@ const targetedIds = [
   'categorySummaryBody', 'columnHistoryModal', 'columnHistoryTitle',
   'guideModal', 'itemsBurnedModal', 'btnViewGrid', 'btnViewCompact',
   'statTotalTickets', 'statTotalCost', 'statTotalRatio',
-  'saveCloudBtn', 'modalSaveCloudBtn'
+  'saveCloudBtn', 'modalSaveCloudBtn',
+  'customPricesModal', 'customPricesSearchInput', 'customPricesOverridesOnly',
+  'customPricesActiveSummary', 'customPricesList', 'customPricesCountBadge'
 ];
 
 const missingIds = [];

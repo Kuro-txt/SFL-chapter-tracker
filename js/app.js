@@ -41,7 +41,14 @@ import {
   closeBoostsCostModal,
   updateBoostModalPreview,
   saveBoostCostsFromModal,
-  resetBoostCostsToDefault
+  resetBoostCostsToDefault,
+  openCustomPricesModal,
+  closeCustomPricesModal,
+  filterCustomPricesList,
+  clearCustomPriceRow,
+  saveCustomPricesFromModal,
+  resetCustomPricesToDefault,
+  updateCustomPricesBadge
 } from './modals.js';
 import { 
   recalculateAll,
@@ -258,6 +265,12 @@ window.closeBoostsCostModal = closeBoostsCostModal;
 window.updateBoostModalPreview = updateBoostModalPreview;
 window.saveBoostCostsFromModal = saveBoostCostsFromModal;
 window.resetBoostCostsToDefault = resetBoostCostsToDefault;
+window.openCustomPricesModal = openCustomPricesModal;
+window.closeCustomPricesModal = closeCustomPricesModal;
+window.filterCustomPricesList = filterCustomPricesList;
+window.clearCustomPriceRow = clearCustomPriceRow;
+window.saveCustomPricesFromModal = saveCustomPricesFromModal;
+window.resetCustomPricesToDefault = resetCustomPricesToDefault;
 
 window.saveAndRecalculate = () => {
   const isVip = Boolean(document.getElementById('vipToggle')?.checked);
@@ -695,5 +708,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateCurrentWeekBadge();
   setInterval(updateChapterCountdown, 60000);
   initLeaderboardRank();
+  updateCustomPricesBadge();
   recalculateAll();
 });

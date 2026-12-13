@@ -839,3 +839,14 @@ export {
   saveBoostCostsFromModal,
   resetBoostCostsToDefault
 } from './modal-boosts.js';
+
+// Re-export Custom Resource Prices System
+export {
+  openCustomPricesModal,
+  closeCustomPricesModal,
+  filterCustomPricesList,
+  clearCustomPriceRow,
+  saveCustomPricesFromModal,
+  resetCustomPricesToDefault,
+  updateCustomPricesBadge
+} from './modal-custom-prices.js';

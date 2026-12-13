@@ -1,8 +1,17 @@
+import {
+  BASELINE_PRICES,
+  sanitizeCustomPrices,
+  recomputeTaskCost,
+  getItemUnitPrice
+} from '../pricing.js';
+
 export const state = {
   globalData: null,
   currentUser: null, 
   activeColumnType: null,
-  currentVaultData: null
+  currentVaultData: null,
+  priceMap: { ...BASELINE_PRICES },
+  customPrices: null
 };
 
 export const SFL_FLOWER_ITEMS = new Set([
@@ -122,6 +131,83 @@ export function saveBoostCostsConfig(config) {
   if (state.currentVaultData) state.currentVaultData.boostCosts = sanitized;
   if (state.globalData) state.globalData.boostCosts = sanitized;
   return sanitized;
+}
+
+// ==========================================
+// CUSTOM RESOURCE PRICES (Client / localStorage)
+// ==========================================
+
+/** Returns sanitized active custom resource prices map (persisted in localStorage). */
+export function getCustomPrices() {
+  if (state.customPrices && typeof state.customPrices === 'object') {
+    return sanitizeCustomPrices(state.customPrices);
+  }
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('sfl_custom_prices') : null;
+    if (raw) {
+      const parsed = sanitizeCustomPrices(JSON.parse(raw));
+      state.customPrices = parsed;
+      return parsed;
+    }
+  } catch (e) {}
+  state.customPrices = {};
+  return {};
+}
+
+/** Saves sanitized custom prices to memory + localStorage (does not mutate DB vault). */
+export function saveCustomPricesConfig(map) {
+  const sanitized = sanitizeCustomPrices(map);
+  state.customPrices = sanitized;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('sfl_custom_prices', JSON.stringify(sanitized));
+    }
+  } catch (e) {}
+  return sanitized;
+}
+
+/** Resolves market unit price for an item from state.priceMap (and recipes fallback). */
+export function getMarketUnitPrice(itemName) {
+  if (!itemName) return 0;
+  const priceMap = { ...BASELINE_PRICES, ...(state.priceMap || {}) };
+  const ratio = getCoinRatio();
+  const isFree = ratio === 0;
+  priceMap['sfl_coin_rate'] = ratio;
+  priceMap['coins'] = isFree ? 0 : (1 / ratio);
+  priceMap['coin'] = isFree ? 0 : (1 / ratio);
+  return getItemUnitPrice(itemName, priceMap, {});
+}
+
+function forEachTaskRecord(fn) {
+  if (typeof fn !== 'function') return;
+  (state.globalData?.deliveries || []).forEach(fn);
+  (state.globalData?.archiveDeliveries || []).forEach(fn);
+  (state.globalData?.bounties || []).forEach(fn);
+  (state.globalData?.archiveBounties || []).forEach(fn);
+  (state.globalData?.chores || []).forEach(fn);
+  (state.globalData?.archiveChores || []).forEach(fn);
+
+  const weeks = state.globalData?.cloudHistory?.weeks || state.currentVaultData?.weeks || {};
+  Object.values(weeks).forEach(wk => {
+    if (!wk || typeof wk !== 'object') return;
+    (wk.bounties || []).forEach(fn);
+    (wk.chores || []).forEach(fn);
+  });
+}
+
+/** Re-prices all non-manually-locked deliveries, bounties, and chores using active custom prices. */
+export function applyCustomPricesToItems() {
+  const customPrices = getCustomPrices();
+  const ratio = getCoinRatio();
+  const isFree = ratio === 0;
+  const effectivePriceMap = {
+    ...BASELINE_PRICES,
+    ...(state.priceMap || {}),
+    sfl_coin_rate: ratio,
+    coins: isFree ? 0 : (1 / ratio),
+    coin: isFree ? 0 : (1 / ratio)
+  };
+  forEachTaskRecord(item => recomputeTaskCost(item, effectivePriceMap, customPrices));
 }
 
 export function getActiveBoostsCostSfl() {
@@ -491,11 +577,14 @@ export function getDeliveryRecords() {
 export function recomputeCoinCosts(ratio) {
   const isFree = ratio === 0 || ratio === '0' || ratio === 'free';
   const newCoinPrice = isFree ? 0 : (ratio && Number(ratio) > 0 ? 1 / Number(ratio) : 1 / 1000);
+  const resolvedRatio = isFree ? 0 : (ratio && Number(ratio) > 0 ? Number(ratio) : 1000);
 
-  if (state.priceMap) {
-    state.priceMap['coins'] = newCoinPrice;
-    state.priceMap['coin'] = newCoinPrice;
-  }
+  if (!state.priceMap) state.priceMap = { ...BASELINE_PRICES };
+  state.priceMap['sfl_coin_rate'] = resolvedRatio;
+  state.priceMap['coins'] = newCoinPrice;
+  state.priceMap['coin'] = newCoinPrice;
+
+  const customPrices = getCustomPrices();
 
   function updateItem(item) {
     if (!item) return;
@@ -528,21 +617,12 @@ export function recomputeCoinCosts(ratio) {
         }
       });
     }
+    if (Object.keys(customPrices).length > 0) {
+      recomputeTaskCost(item, state.priceMap, customPrices);
+    }
   }
 
-  // Update live deliveries & archive
-  (state.globalData?.deliveries || []).forEach(updateItem);
-  (state.globalData?.archiveDeliveries || []).forEach(updateItem);
-  (state.globalData?.bounties || []).forEach(updateItem);
-  (state.globalData?.chores || []).forEach(updateItem);
-
-  // Update historical weeks
-  const weeks = state.globalData?.cloudHistory?.weeks || state.currentVaultData?.weeks || {};
-  Object.values(weeks).forEach(wk => {
-    if (!wk || typeof wk !== 'object') return;
-    (wk.bounties || []).forEach(updateItem);
-    (wk.chores || []).forEach(updateItem);
-  });
+  forEachTaskRecord(updateItem);
 }
 
 export function preserveCustomDeliveryEdits(targetDeliveries, sourceDeliveries) {

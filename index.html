@@ -267,6 +267,9 @@
             <span class="save-cloud-text">SAVE IN CLOUD</span>
           </button>
           <button id="itemsBurnedBtn" onclick="openItemsBurnedModal()" class="btn btn-wood" title="View all items burned/consumed throughout the chapter and their SFL cost">🔥 ITEMS BURNED</button>
+          <button id="customPricesBtn" onclick="openCustomPricesModal()" class="btn btn-wood" title="Override SFL resource, crop, fruit, and animal prices locally (enter 0 for free)">
+            💰 CUSTOM PRICES <span id="customPricesCountBadge" class="custom-prices-toolbar-badge" style="display:none;">0</span>
+          </button>
           <button id="chapterLogsBtn" onclick="openChapterLogsModal()" class="btn btn-wood">📜 CHAPTER LOGS</button>
           <button id="guideBtn" onclick="toggleGuideModal()" class="btn btn-wood">📖 GUIDE</button>
           <button id="leaderboardBtn" onclick="openLeaderboardModal()" class="btn btn-wood" title="View Sunflower Land Ticket Leaderboard and search ranks">🏆 LEADERBOARD</button>
@@ -838,6 +841,59 @@
     </div>
   </div>
 </div>
+
+  <!-- CUSTOM RESOURCE PRICES MODAL -->
+  <div id="customPricesModal" class="modal">
+    <div class="modal-content" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 style="font-size: 14px; font-weight: 900; color: #FFF8DC; margin: 0; display: flex; align-items: center; gap: 6px;">
+          <span>💰</span> <span>CUSTOM RESOURCE PRICES</span>
+        </h3>
+        <button type="button" onclick="closeCustomPricesModal()" class="btn btn-wood" style="padding: 4px 8px; font-size: 11px;">✕ CLOSE</button>
+      </div>
+      <div class="modal-body" style="gap: 10px; padding: 16px;">
+        <p class="guide-card-text" style="font-size: 12px; margin: 0; line-height: 1.45;">
+          Override the SFL unit price for any resource, crop, fruit, animal product, or task item. Enter <strong>0</strong> to treat homegrown items as free, or leave blank for live market rates. Recipes (tools, flowers, foods) recalculate automatically.
+        </p>
+
+        <div class="custom-prices-toolbar">
+          <input
+            type="text"
+            id="customPricesSearchInput"
+            placeholder="🔍 Search resource, crop, fruit..."
+            oninput="filterCustomPricesList()"
+            class="custom-prices-search"
+          />
+          <label class="custom-prices-filter-toggle">
+            <input type="checkbox" id="customPricesOverridesOnly" onchange="filterCustomPricesList()" />
+            <span>Overrides only</span>
+          </label>
+        </div>
+
+        <div id="customPricesActiveSummary" class="custom-prices-summary">
+          No overrides active — all items using market rates
+        </div>
+
+        <div id="customPricesList" class="custom-prices-list">
+          <!-- Dynamically populated -->
+        </div>
+
+        <div style="display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: 4px;">
+          <button type="button" onclick="resetCustomPricesToDefault()" class="btn btn-wood" style="font-size: 11px; padding: 5px 10px;" title="Clear all custom prices and revert to market prices">
+            ↺ RESET ALL
+          </button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" onclick="closeCustomPricesModal()" class="btn btn-wood" style="font-size: 11.5px; padding: 5px 10px;">
+              CANCEL
+            </button>
+            <button type="button" onclick="saveCustomPricesFromModal()" class="btn btn-emerald" style="font-size: 11.5px; padding: 6px 14px; font-weight: bold; cursor: pointer;">
+              💾 SAVE PRICES
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ==========================================
        REGISTRATION & AUTH GATE MODAL

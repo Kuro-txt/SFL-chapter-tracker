@@ -19,7 +19,14 @@ export {
   closeBoostsCostModal,
   updateBoostModalPreview,
   saveBoostCostsFromModal,
-  resetBoostCostsToDefault
+  resetBoostCostsToDefault,
+  openCustomPricesModal,
+  closeCustomPricesModal,
+  filterCustomPricesList,
+  clearCustomPriceRow,
+  saveCustomPricesFromModal,
+  resetCustomPricesToDefault,
+  updateCustomPricesBadge
 } from './modals-view.js';
 
 export {

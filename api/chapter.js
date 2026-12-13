@@ -1,5 +1,6 @@
 import { pool, hashPassword } from './db.js';
 import { calculateTrackTickets } from './chapter-tracks.js';
+import { BASELINE_PRICES } from '../pricing.js';
 import { 
   extractPricesRecursive, 
   getMondayBasedWeekId, 
@@ -7,98 +8,27 @@ import {
   CHAPTER_NPC_TICKETS 
 } from './sfl-parser.js';
 
+export { BASELINE_PRICES };
+
 let isSchemaInitialized = false;
 let cachedPriceMap = null;
 let cachedPriceMapExpiresAt = 0;
 const leaderboardCache = new Map();
 const LEADERBOARD_CACHE_TTL_MS = 60000; // 60 second cache TTL
 
-// Standard baseline fallback prices for core game resources to guarantee recipes never calculate to 0.000 SFL
-export const BASELINE_PRICES = {
-  // Core Resources
-  "wood": 0.01458541,
-  "stone": 0.02585,
-  "iron": 0.0701,
-  "gold": 0.2882,
-  "crimstone": 0.6689,
-  "obsidian": 15.1,
-  "sunstone": 0.250,
-  "oil": 0.015,
-  "sand": 0.005,
-  "salt": 0.00571184,
-
-  // Animals & Products
-  "egg": 0.02998661,
-  "eggs": 0.02998661,
-  "milk": 0.08987917,
-  "wool": 0.05914938,
-  "merino wool": 0.007674,
-  "merinowool": 0.007674,
-  "leather": 0.07824,
-  "feather": 0.0052,
-  "honey": 0.1049,
-
-  // Crops
-  "sunflower": 0.00019987,
-  "potato": 0.000235,
-  "pumpkin": 0.00070173,
-  "carrot": 0.0014494,
-  "cabbage": 0.001453,
-  "beetroot": 0.005788,
-  "cauliflower": 0.00863867,
-  "parsnip": 0.0109986,
-  "eggplant": 0.0083,
-  "corn": 0.015,
-  "radish": 0.0096,
-  "wheat": 0.016593,
-  "kale": 0.022428,
-  "barley": 0.021274,
-  "soybean": 0.002296,
-  "rice": 0.30348,
-  "olive": 0.38898,
-  "rhubarb": 0.000539,
-  "zucchini": 0.000548,
-  "yam": 0.0023062,
-  "broccoli": 0.002488,
-  "pepper": 0.005898,
-  "onion": 0.01333,
-  "turnip": 0.01419871,
-  "artichoke": 0.01126667,
-
-  // Fruits
-  "apple": 0.021855,
-  "banana": 0.021968,
-  "orange": 0.01556667,
-  "blueberry": 0.0189,
-  "tomato": 0.007218,
-  "lemon": 0.009472,
-  "grape": 0.2344,
-
-  // Exotics & Foraging
-  "duskberry": 0.8865,
-  "lunara": 0.4978,
-  "celestine": 0.176,
-  "ruffroot": 0.41485,
-  "chewed bone": 0.38895,
-  "heart leaf": 0.407,
-  "moonfur": 3.2929,
-  "ribbon": 0.4,
-  "dewberry": 0.40556667,
-  "wild grass": 0.4016,
-  "frost pebble": 0.38388,
-  "saltwort": 0.049996,
-
-  // Baits & Fish
-  "capsule bait": 0.02258,
-  "umbrella bait": 0.0177,
-  "crimson baitfish": 0.0299,
-
-  // Emblems
-  "goblin emblem": 0.050385,
-  "bumpkin emblem": 0.0496955,
-  "sunflorian emblem": 0.05142,
-  "nightshade emblem": 0.043975
-};
+function buildCompactMarketPrices(priceMap) {
+  const compact = { ...BASELINE_PRICES };
+  if (!priceMap || typeof priceMap !== 'object') return compact;
+  for (const [k, v] of Object.entries(priceMap)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && !k.includes('-') && !k.includes('_')) {
+      compact[k] = v;
+    }
+  }
+  if (priceMap['sfl_coin_rate'] !== undefined) compact['sfl_coin_rate'] = priceMap['sfl_coin_rate'];
+  if (priceMap['coins'] !== undefined) compact['coins'] = priceMap['coins'];
+  if (priceMap['coin'] !== undefined) compact['coin'] = priceMap['coin'];
+  return compact;
+}
 
 export async function getLivePriceMap() {
   const now = Date.now();
@@ -1964,6 +1894,7 @@ export default async function handler(req, res) {
           archiveDeliveries: [],
           bounties: parsed.activeBounties,
           chores: parsed.choresList,
+          marketPrices: buildCompactMarketPrices(priceMap),
           userRank: userRank || null,
           vaultData: null
         });
@@ -2107,6 +2038,7 @@ export default async function handler(req, res) {
       archiveDeliveries: userVault ? (userVault.archiveDeliveries || []) : [],
       bounties: userVault?.weeks?.[curWkId]?.bounties || parsed.activeBounties,
       chores: userVault?.weeks?.[curWkId]?.chores || parsed.choresList,
+      marketPrices: buildCompactMarketPrices(priceMap),
       userRank: userRank || null,
       vaultData: userVault
     });

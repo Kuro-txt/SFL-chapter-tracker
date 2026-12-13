@@ -1,4 +1,6 @@
-import { SFL_RECIPES } from '../recipes.js';
+import { cleanItemName, getDirectMarketPrice, getItemUnitPrice } from '../pricing.js';
+
+export { cleanItemName, getDirectMarketPrice, getItemUnitPrice };
 
 export const CHAPTER_NPC_TICKETS = {
   "pumpkin pete": 1,
@@ -100,93 +102,6 @@ export function extractPricesRecursive(obj, map = {}) {
     }
   }
   return map;
-}
-
-export function cleanItemName(name) {
-  if (!name) return '';
-  return name.toLowerCase()
-    .replace(/\b(spring|summer|autumn|winter)\b/g, '')
-    .replace(/\s+[ab]$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-export function getDirectMarketPrice(name, priceMap) {
-  if (!name || !priceMap) return 0;
-  const clean = name.toLowerCase().trim();
-  if (clean === 'coins' || clean === 'coin') {
-    const isFree = priceMap && (priceMap['sfl_coin_rate'] === 0 || priceMap['sfl_coin_rate'] === '0' || priceMap['sfl_coin_rate'] === 'free' || priceMap['coins'] === 0 || priceMap['coin'] === 0);
-    if (isFree) return 0;
-    if (priceMap && priceMap['coins'] !== undefined && priceMap['coins'] > 0) return priceMap['coins'];
-    const coinsPerSfl = (priceMap && priceMap['sfl_coin_rate'] && priceMap['sfl_coin_rate'] > 0) ? priceMap['sfl_coin_rate'] : 1000;
-    return 1 / coinsPerSfl;
-  }
-
-  const baseClean = cleanItemName(clean);
-  const stripped = clean.replace(/[^a-z0-9]/g, '');
-
-  const searchNames = [
-    clean, 
-    stripped, 
-    baseClean,
-    baseClean.replace(/[^a-z0-9]/g, ''),
-    clean.replace(/\s+/g, '-'), 
-    clean.replace(/\s+/g, '_'),
-    clean + 's', 
-    clean + 'es',
-    clean.endsWith('s') ? clean.slice(0, -1) : clean,
-    clean.endsWith('es') ? clean.slice(0, -2) : clean,
-    clean.endsWith('ies') ? clean.slice(0, -3) + 'y' : clean
-  ];
-
-  let lowestPrice = 0;
-  for (const v of searchNames) {
-    if (priceMap[v] !== undefined && priceMap[v] > 0) {
-      if (lowestPrice === 0 || priceMap[v] < lowestPrice) {
-        lowestPrice = priceMap[v];
-      }
-    }
-  }
-  return lowestPrice;
-}
-
-export function getItemUnitPrice(itemName, priceMap, depth = 0) {
-  if (depth > 6 || !itemName) return 0;
-  const clean = itemName.toLowerCase().trim();
-  const stripped = clean.replace(/[^a-z0-9]/g, '');
-  const baseName = cleanItemName(clean);
-  const baseStripped = baseName.replace(/[^a-z0-9]/g, '');
-
-  const directPrice = getDirectMarketPrice(clean, priceMap);
-  if (directPrice > 0) return directPrice;
-
-  const recipe = SFL_RECIPES[clean] || SFL_RECIPES[stripped] || SFL_RECIPES[baseName] || SFL_RECIPES[baseStripped];
-  if (recipe) {
-    if (recipe.sfl !== undefined && Object.keys(recipe).length === 1) return recipe.sfl;
-
-    let recipeTotal = 0;
-    const coinsPerSfl = (priceMap && priceMap['sfl_coin_rate'] && priceMap['sfl_coin_rate'] > 0) ? priceMap['sfl_coin_rate'] : 1000;
-
-    const ingredients = recipe.ingredients || recipe;
-    if (typeof ingredients === 'object') {
-      Object.entries(ingredients).forEach(([ingName, ingQty]) => {
-        const cleanIng = ingName.toLowerCase().trim();
-        if (cleanIng === 'coins' || cleanIng === 'coin') {
-          const isFree = priceMap && (priceMap['sfl_coin_rate'] === 0 || priceMap['sfl_coin_rate'] === '0' || priceMap['sfl_coin_rate'] === 'free');
-          if (!isFree) {
-            recipeTotal += (typeof ingQty === 'number' ? ingQty : parseFloat(ingQty) || 0) / coinsPerSfl;
-          }
-        } else if (cleanIng === 'sfl') {
-          recipeTotal += (typeof ingQty === 'number' ? ingQty : parseFloat(ingQty) || 0);
-        } else if (typeof ingQty === 'number') {
-          recipeTotal += getItemUnitPrice(ingName, priceMap, depth + 1) * ingQty;
-        }
-      });
-      const yieldQty = (recipe.yield && typeof recipe.yield === 'number' && recipe.yield > 0) ? recipe.yield : 1;
-      return recipeTotal / yieldQty;
-    }
-  }
-  return 0;
 }
 
 export function getMondayBasedWeekId(d) {

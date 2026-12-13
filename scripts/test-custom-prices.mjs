@@ -1,0 +1,207 @@
+import assert from 'assert';
+import {
+  BASELINE_PRICES,
+  sanitizeCustomPrices,
+  getDirectMarketPrice,
+  getItemUnitPrice,
+  doesItemUseCustomPrices,
+  recomputeTaskCost
+} from '../pricing.js';
+import {
+  state,
+  getCustomPrices,
+  saveCustomPricesConfig,
+  applyCustomPricesToItems,
+  recomputeCoinCosts
+} from '../js/state.js';
+import {
+  openCustomPricesModal,
+  filterCustomPricesList,
+  clearCustomPriceRow,
+  saveCustomPricesFromModal,
+  resetCustomPricesToDefault
+} from '../js/modal-custom-prices.js';
+
+console.log('🧪 Starting Custom Resource Prices Verification Tests...\n');
+
+// Test 1: Sanitization rules (0 allowed as Free, negatives/NaN dropped, coins excluded)
+console.log('Test 1: Verifying sanitizeCustomPrices...');
+{
+  const cleaned = sanitizeCustomPrices({
+    ' Wood ': '0',
+    'STONE': 0.05,
+    'coins': 0.0005,
+    'Coin': 0,
+    'bad': -5,
+    'empty': '',
+    'nanVal': 'abc',
+    'Sunflower': '0.0001'
+  });
+  assert.deepStrictEqual(cleaned, {
+    wood: 0,
+    stone: 0.05,
+    sunflower: 0.0001
+  });
+  console.log('✅ TEST 1 PASSED: Explicit 0 preserved; coins and invalid numbers rejected.\n');
+}
+
+// Test 2: Direct + SFL_RECIPES recursive propagation
+console.log('Test 2: Verifying SFL_RECIPES recursive propagation with custom overrides...');
+{
+  const market = { ...BASELINE_PRICES, sfl_coin_rate: 1000, coins: 0.001, coin: 0.001 };
+  const customFreeWood = { wood: 0 };
+
+  // Pickaxe recipe: wood x3 + coins x16 => with wood=0, cost = 16 / 1000 = 0.016
+  assert.strictEqual(doesItemUseCustomPrices('Pickaxe', customFreeWood), true);
+  assert.ok(Math.abs(getItemUnitPrice('Pickaxe', market, customFreeWood) - 0.016) < 1e-9);
+
+  // Rod recipe: wood x3 + stone x1 + coins x20 => 0 + stone + 0.020
+  const expectedRod = BASELINE_PRICES.stone + 0.02;
+  assert.ok(Math.abs(getItemUnitPrice('Rod', market, customFreeWood) - expectedRod) < 1e-9);
+
+  // Explicit 0 in customPrices wins even if recipe exists
+  const freePickaxe = { pickaxe: 0 };
+  assert.strictEqual(getItemUnitPrice('Pickaxe', market, freePickaxe), 0);
+
+  // Untraded 0 in market map is NOT treated as free override
+  const marketWithZeroWood = { ...market, wood: 0 };
+  assert.strictEqual(getDirectMarketPrice('wood', marketWithZeroWood, null), 0);
+  assert.strictEqual(getDirectMarketPrice('wood', marketWithZeroWood, { wood: 0 }), 0);
+
+  // Sunflower=0 propagates through Yellow Pansy (50 sunflower + 16 coins)
+  const expectedYellowPansy = 16 / 1000;
+  assert.ok(Math.abs(getItemUnitPrice('Yellow Pansy', market, { sunflower: 0 }) - expectedYellowPansy) < 1e-9);
+
+  console.log('✅ TEST 2 PASSED: Composite recipe items recalculate accurately.\n');
+}
+
+// Test 3: applyCustomPricesToItems covers all collections & protects manual userCost edits
+console.log('Test 3: Verifying full task repricing + manual override protection + rollback...');
+{
+  state.priceMap = { ...BASELINE_PRICES, sfl_coin_rate: 1000, coins: 0.001, coin: 0.001 };
+  state.globalData = {
+    deliveries: [
+      {
+        id: 'deliv_1',
+        itemDetails: [
+          { name: 'Pickaxe', qty: 1, unitPrice: 0.05975623, lineCost: 0.05975623 },
+          { name: 'Coins', qty: 10, unitPrice: 0.001, lineCost: 0.01 }
+        ],
+        itemsCost: 0.06975623,
+        cost: 0.06975623
+      }
+    ],
+    archiveDeliveries: [
+      {
+        id: 'deliv_manual',
+        isCustomCost: true,
+        userCost: 1.5,
+        itemDetails: [{ name: 'Wood', qty: 10, unitPrice: 0.0145, lineCost: 0.145 }],
+        itemsCost: 1.5,
+        cost: 1.5
+      }
+    ],
+    bounties: [
+      { id: 'b1', name: 'Sunflower', cost: 0.01, itemsCost: 0.01 }
+    ],
+    archiveBounties: [
+      { id: 'b2', name: 'Wood', cost: 0.14, itemsCost: 0.14 }
+    ],
+    chores: [
+      { id: 'c1', itemDetails: [{ name: 'Wood', qty: 5, unitPrice: 0.0145, lineCost: 0.0725 }], itemsCost: 0.0725, cost: 0.0725 }
+    ],
+    archiveChores: [
+      { id: 'c2', itemDetails: [{ name: 'Stone', qty: 2, unitPrice: 0.02585, lineCost: 0.0517 }], itemsCost: 0.0517, cost: 0.0517 }
+    ],
+    cloudHistory: {
+      weeks: {
+        '2026-11-16': {
+          bounties: [{ id: 'wb1', name: 'Wood', cost: 0.14, itemsCost: 0.14 }],
+          chores: [{ id: 'wc1', itemDetails: [{ name: 'Stone', qty: 1, unitPrice: 0.02585, lineCost: 0.02585 }], itemsCost: 0.02585, cost: 0.02585 }]
+        }
+      }
+    }
+  };
+
+  saveCustomPricesConfig({ wood: 0, sunflower: 0.001, stone: 0.1 });
+  applyCustomPricesToItems();
+
+  // Active delivery with Pickaxe (wood=0 -> 0.016) + Coins (0.01) = 0.026
+  assert.ok(Math.abs(state.globalData.deliveries[0].itemsCost - 0.026) < 1e-9);
+  // Manual delivery preserved at 1.5
+  assert.strictEqual(state.globalData.archiveDeliveries[0].cost, 1.5);
+  // Bounties & archiveBounties updated
+  assert.strictEqual(state.globalData.bounties[0].cost, 0.001);
+  assert.strictEqual(state.globalData.archiveBounties[0].cost, 0);
+  // Chores & archiveChores updated
+  assert.strictEqual(state.globalData.chores[0].cost, 0);
+  assert.ok(Math.abs(state.globalData.archiveChores[0].cost - 0.2) < 1e-9);
+  // Historical week tasks updated
+  assert.strictEqual(state.globalData.cloudHistory.weeks['2026-11-16'].bounties[0].cost, 0);
+  assert.ok(Math.abs(state.globalData.cloudHistory.weeks['2026-11-16'].chores[0].cost - 0.1) < 1e-9);
+
+  // Coin ratio change composes with active custom prices cleanly
+  recomputeCoinCosts(0); // Free coins -> Pickaxe (wood=0 + 0 coins) + 0 coins = 0
+  assert.strictEqual(state.globalData.deliveries[0].itemsCost, 0);
+
+  // Full rollback restores original market prices
+  recomputeCoinCosts(1000);
+  saveCustomPricesConfig({});
+  applyCustomPricesToItems();
+  assert.ok(Math.abs(state.globalData.deliveries[0].itemsCost - 0.06975623) < 1e-9);
+  assert.strictEqual(state.globalData.bounties[0].cost, 0.01);
+  assert.strictEqual(state.globalData.archiveBounties[0].cost, 0.14);
+  assert.ok(Math.abs(state.globalData.chores[0].cost - 0.0725) < 1e-9);
+  assert.ok(Math.abs(state.globalData.archiveChores[0].cost - 0.0517) < 1e-9);
+
+  console.log('✅ TEST 3 PASSED: All task collections re-price, respect manual edits, and roll back cleanly.\n');
+}
+
+// Test 4: Scoped modal save, single-row clear, and reset workflows
+console.log('Test 4: Verifying Custom Prices modal save, row clear, and reset...');
+{
+  const elements = {
+    customPricesModal: {
+      classList: { add() {}, remove() {} },
+      querySelector: (sel) => {
+        if (sel === '#customPricesSearchInput') return { value: '' };
+        if (sel === '#customPricesOverridesOnly') return { checked: false };
+        if (sel === '#customPricesList') return { innerHTML: '' };
+        if (sel === '#customPricesActiveSummary') return { textContent: '' };
+        return null;
+      },
+      querySelectorAll: (sel) => {
+        if (sel === '.custom-price-field') {
+          return [
+            { getAttribute: () => 'wood', value: '0' },
+            { getAttribute: () => 'stone', value: '0.03' },
+            { getAttribute: () => 'iron', value: '' }
+          ];
+        }
+        return [];
+      }
+    },
+    customPricesCountBadge: { textContent: '', style: {} }
+  };
+  globalThis.document = {
+    getElementById: (id) => elements[id] || null
+  };
+
+  openCustomPricesModal();
+  filterCustomPricesList();
+  await saveCustomPricesFromModal();
+  assert.deepStrictEqual(getCustomPrices(), { wood: 0, stone: 0.03 });
+  assert.strictEqual(elements.customPricesCountBadge.textContent, '2');
+
+  await clearCustomPriceRow('wood');
+  assert.deepStrictEqual(getCustomPrices(), { stone: 0.03 });
+  assert.strictEqual(elements.customPricesCountBadge.textContent, '1');
+
+  await resetCustomPricesToDefault();
+  assert.deepStrictEqual(getCustomPrices(), {});
+  assert.strictEqual(elements.customPricesCountBadge.style.display, 'none');
+
+  console.log('✅ TEST 4 PASSED: Modal save, single-row clear, and reset all verified.\n');
+}
+
+console.log('🎉 ALL CUSTOM RESOURCE PRICES TESTS PASSED WITH 100% SUCCESS! 🚀');

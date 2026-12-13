@@ -10,8 +10,10 @@ import {
   preserveCustomTaskEdits,
   getActiveBoostsCostSfl,
   getBoostCostsConfig,
-  getCoinRatio
+  getCoinRatio,
+  applyCustomPricesToItems
 } from './state.js';
+import { BASELINE_PRICES } from '../pricing.js';
 import { recalculateAll } from './render.js';
 import { calculateTrackTickets } from './chapter-tracks.js';
 
@@ -160,6 +162,11 @@ export async function loadTrackerData() {
     preserveCustomTaskEdits(data.chores, existingCurChores, true);
 
     state.globalData = data;
+    if (data.marketPrices && typeof data.marketPrices === 'object') {
+      state.priceMap = { ...BASELINE_PRICES, ...data.marketPrices };
+    } else if (!state.priceMap) {
+      state.priceMap = { ...BASELINE_PRICES };
+    }
 
     // 1. Restore historical deliveries, chores, bounties & manual orders
     if (data.vaultData) {
@@ -368,6 +375,7 @@ export async function loadTrackerData() {
       }
     }
 
+    applyCustomPricesToItems();
     recalculateAll();
 
     // Automatically refresh full leaderboard data & rank
@@ -716,6 +724,7 @@ export async function saveProgressToCloudKV(silent = false) {
       state.globalData.npcSnapshots = data.vaultData.npcSnapshots || {};
     }
 
+    applyCustomPricesToItems();
     recalculateAll();
 
     setSaveButtonsState('saved');
