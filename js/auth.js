@@ -1,7 +1,7 @@
 import { state, checkAndAutoClaimDailyLogin } from './state.js';
 import { recalculateAll } from './render.js';
 import { loadTrackerData } from './api.js';
-import { calculateTrackTickets } from './chapter-tracks.js';
+import { calculateTrackTickets, updateTrackLevelBadge } from './chapter-tracks.js';
 
 // ==========================================
 // REGISTRATION & AUTH GATE CONTROLS
@@ -217,15 +217,7 @@ export async function userLogin(customUsername, customPassword, customFarmId) {
     if (data.vaultData?.chapterPoints !== undefined) {
       const pts = Number(data.vaultData.chapterPoints) || 0;
       if (state.globalData) state.globalData.chapterPoints = pts;
-      const trackPointsBadge = document.getElementById('trackPointsBadge');
-      if (trackPointsBadge) {
-        if (pts > 0) {
-          trackPointsBadge.textContent = `${pts.toLocaleString()} pts`;
-          trackPointsBadge.style.display = 'inline-block';
-        } else {
-          trackPointsBadge.style.display = 'none';
-        }
-      }
+      updateTrackLevelBadge(pts);
     }
 
     if (data.vaultData?.trackTickets !== undefined) {
@@ -364,6 +356,9 @@ export async function checkSavedAuth() {
       }
       if (data.vaultData?.boostCosts) {
         localStorage.setItem('sfl_boost_costs', JSON.stringify(data.vaultData.boostCosts));
+      }
+      if (data.vaultData?.chapterPoints !== undefined) {
+        updateTrackLevelBadge(data.vaultData.chapterPoints);
       }
 
       if (state.globalData) {

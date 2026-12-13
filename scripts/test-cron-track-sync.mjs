@@ -4,6 +4,10 @@ import {
   CAVE_DWELLERS_CHAPTER_TRACKS, 
   ASCENSION_AGE_CHAPTER_TRACKS 
 } from '../api/chapter-tracks.js';
+import {
+  updateTrackLevelBadge,
+  getTrackProgressFromPoints
+} from '../js/chapter-tracks.js';
 
 console.log('🧪 Starting Automated Tests for Chapter Track Automatic Sync...\n');
 
@@ -111,4 +115,23 @@ assert.strictEqual(vipTix80, 30, '80 points on VIP tier awards 30 tickets (level
 console.log(`  Extracted Points: ${extractedPoints} -> Free: ${freeTix80} tix, VIP: ${vipTix80} tix`);
 console.log('✅ TEST 6 PASSED: "Cave Dwellers Points Earned": 80 verified for both extraction & auto-sync.\n');
 
-console.log('🎉 ALL 6 CRON TRACK AUTOMATIC SYNC TESTS PASSED WITH 100% SUCCESS!\n');
+// Test 7: Track Level badge DOM helper
+console.log('TEST 7: Verifying updateTrackLevelBadge renders Lvl X/Y and exact points tooltip');
+const mockBadge = { textContent: '', title: '', style: { display: '' } };
+globalThis.document = {
+  getElementById(id) {
+    return id === 'trackPointsBadge' ? mockBadge : null;
+  }
+};
+const prog26507 = getTrackProgressFromPoints(26507);
+updateTrackLevelBadge(26507);
+assert.strictEqual(mockBadge.textContent, `Lvl ${prog26507.level}/${prog26507.maxLevel}`);
+assert.ok(mockBadge.title.includes('26,507 pts'), `Expected title to include formatted points, got "${mockBadge.title}"`);
+assert.strictEqual(mockBadge.style.display, 'inline-block');
+
+updateTrackLevelBadge(0);
+assert.strictEqual(mockBadge.style.display, 'none');
+console.log(`  26507 pts -> ${mockBadge.textContent} (tooltip: "${mockBadge.title}"), 0 pts -> hidden`);
+console.log('✅ TEST 7 PASSED: Track Level badge renders Lvl X/Y and hides at 0.\n');
+
+console.log('🎉 ALL 7 CRON TRACK AUTOMATIC SYNC TESTS PASSED WITH 100% SUCCESS!\n');

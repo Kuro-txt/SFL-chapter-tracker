@@ -16,7 +16,7 @@ import {
 } from './state.js';
 import { BASELINE_PRICES, cloneTaskWithBaselineCosts, getBaselineCostForTask } from '../pricing.js';
 import { recalculateAll } from './render.js';
-import { calculateTrackTickets } from './chapter-tracks.js';
+import { calculateTrackTickets, updateTrackLevelBadge } from './chapter-tracks.js';
 
 let fetchCooldownTimer = null;
 
@@ -326,11 +326,10 @@ export async function loadTrackerData() {
     const isVip = Boolean(document.getElementById('vipToggle')?.checked);
     const activeChapterPoints = data.chapterPoints || (data.vaultData?.chapterPoints) || 0;
     const trackTixEl = document.getElementById('trackTicketsInput');
-    const trackPointsBadge = document.getElementById('trackPointsBadge');
 
     if (activeChapterPoints > 0) {
       state.globalData.chapterPoints = activeChapterPoints;
-      const autoTrackTickets = calculateTrackTickets(activeChapterPoints, isVip, 'Cave Dwellers');
+      const autoTrackTickets = calculateTrackTickets(activeChapterPoints, isVip);
       if (trackTixEl) {
         trackTixEl.value = autoTrackTickets;
       }
@@ -338,11 +337,7 @@ export async function loadTrackerData() {
         state.globalData.cloudHistory.trackTickets = autoTrackTickets;
       }
       localStorage.setItem('sfl_track_manual_tix', autoTrackTickets);
-
-      if (trackPointsBadge) {
-        trackPointsBadge.textContent = `${activeChapterPoints.toLocaleString()} pts`;
-        trackPointsBadge.style.display = 'inline-block';
-      }
+      updateTrackLevelBadge(activeChapterPoints);
     } else {
       const savedManualTix = localStorage.getItem('sfl_track_manual_tix');
       if (trackTixEl && savedManualTix !== null && !isNaN(parseInt(savedManualTix, 10))) {
@@ -351,9 +346,7 @@ export async function loadTrackerData() {
           state.globalData.cloudHistory.trackTickets = parseInt(savedManualTix, 10);
         }
       }
-      if (trackPointsBadge) {
-        trackPointsBadge.style.display = 'none';
-      }
+      updateTrackLevelBadge(0);
     }
 
     if (priceBadge) {

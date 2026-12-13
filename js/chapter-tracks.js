@@ -745,3 +745,21 @@ export function calculateTrackTickets(points, isVip = false, chapter = ACTIVE_CH
 
   return totalTickets;
 }
+
+/** Updates the toolbar #trackPointsBadge to display current Chapter Track Level (with points in tooltip). */
+export function updateTrackLevelBadge(points, chapter = ACTIVE_CHAPTER_NAME) {
+  if (typeof document === 'undefined') return;
+  const badgeEl = document.getElementById('trackPointsBadge');
+  if (!badgeEl) return;
+
+  const pts = Math.max(0, Number(points) || 0);
+  if (pts <= 0) {
+    badgeEl.style.display = 'none';
+    return;
+  }
+
+  const prog = getTrackProgressFromPoints(pts, chapter);
+  badgeEl.textContent = `Lvl ${prog.level}/${prog.maxLevel}`;
+  badgeEl.title = `${prog.chapterName} Track: ${pts.toLocaleString()} pts (Level ${prog.level} of ${prog.maxLevel})`;
+  badgeEl.style.display = 'inline-block';
+}

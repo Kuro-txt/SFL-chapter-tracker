@@ -101,7 +101,7 @@ import {
   togglePlannerStackedDeliveries
 } from './projections.js';
 import { state, checkAndAutoClaimDailyLogin, handleDailyLoginToggle, recomputeCoinCosts, applyCustomPricesToItems, getTaxPercent } from './state.js';
-import { calculateTrackTickets } from './chapter-tracks.js';
+import { calculateTrackTickets, updateTrackLevelBadge } from './chapter-tracks.js';
 
 // ==========================================
 // THEME MANAGER (Dark / Light Mode)
@@ -284,19 +284,14 @@ window.saveAndRecalculate = () => {
   // Automatically update Track Tickets from active chapter points & VIP status
   const chapterPoints = state.globalData?.chapterPoints || state.currentVaultData?.chapterPoints || 0;
   if (chapterPoints > 0) {
-    const autoTrackTickets = calculateTrackTickets(chapterPoints, isVip, 'Cave Dwellers');
+    const autoTrackTickets = calculateTrackTickets(chapterPoints, isVip);
     const trackTixEl = document.getElementById('trackTicketsInput');
     if (trackTixEl) trackTixEl.value = autoTrackTickets;
     if (state.globalData?.cloudHistory) {
       state.globalData.cloudHistory.trackTickets = autoTrackTickets;
     }
     localStorage.setItem('sfl_track_manual_tix', autoTrackTickets);
-
-    const trackPointsBadge = document.getElementById('trackPointsBadge');
-    if (trackPointsBadge) {
-      trackPointsBadge.textContent = `${chapterPoints.toLocaleString()} pts`;
-      trackPointsBadge.style.display = 'inline-block';
-    }
+    updateTrackLevelBadge(chapterPoints);
   }
 
   recalculateAll();
