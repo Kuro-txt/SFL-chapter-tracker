@@ -445,6 +445,7 @@ export function calculateWeekNpcPlan(weekNum, template, overrides, vipBonus = 0,
   const npcBreakdown = {};
 
   const isWeek1 = (weekNum === 1 || weekNum === '1');
+  const isAuctionWeek = (Number(weekNum) === AUCTION_WEEK);
   const weekDays = isWeek1 ? 8 : 7;
 
   CORE_CHAPTER_NPCS.forEach(npc => {
@@ -531,16 +532,18 @@ export function calculateWeekNpcPlan(weekNum, template, overrides, vipBonus = 0,
     boardBonusTix = (bConf.boardBonusEnabled !== undefined ? Boolean(bConf.boardBonusEnabled) : defaultData.allRegularDone) ? 100 : 0;
   }
 
-  const regularBountiesTix = bConf.regularEnabled !== false ? regularTixVal : 0;
-  const animalBountiesTix = bConf.animalEnabled !== false ? animalTixVal : 0;
-  const bountiesTix = regularBountiesTix + boardBonusTix + animalBountiesTix;
+  // Week 9 (Auction Week) in SFL does not award Chapter Tickets for Bounties or Chores
+  const regularBountiesTix = isAuctionWeek ? 0 : (bConf.regularEnabled !== false ? regularTixVal : 0);
+  const animalBountiesTix = isAuctionWeek ? 0 : (bConf.animalEnabled !== false ? animalTixVal : 0);
+  if (isAuctionWeek) boardBonusTix = 0;
+  const bountiesTix = isAuctionWeek ? 0 : (regularBountiesTix + boardBonusTix + animalBountiesTix);
 
-  // Chores calculations (User direct input for weekly chores)
+  // Chores calculations (User direct input for weekly chores; 0 Chapter Tickets during Week 9 Auction Week)
   const cConf = config.chores || DEFAULT_PLANNER_TEMPLATE.chores;
   const choreTixVal = (cConf.choresTix !== undefined && cConf.choresTix !== null && cConf.choresTix !== '')
     ? Math.max(0, parseInt(cConf.choresTix, 10) || 0)
     : (cConf.customTix !== undefined ? Math.max(0, parseInt(cConf.customTix, 10) || 0) : 7);
-  const choresTix = cConf.enabled !== false ? choreTixVal : 0;
+  const choresTix = (!isAuctionWeek && cConf.enabled !== false) ? choreTixVal : 0;
 
   // Chapter Track Tickets calculations (One-Time Milestone, does NOT repeat weekly)
   const trackEnabled = cConf.trackEnabled !== false;
@@ -567,6 +570,7 @@ export function calculateWeekNpcPlan(weekNum, template, overrides, vipBonus = 0,
   return {
     weekNum,
     isOverride: isWeekOverride,
+    isAuctionWeek,
     delivTix,
     doubleBonusTix,
     delivPts,
@@ -574,21 +578,21 @@ export function calculateWeekNpcPlan(weekNum, template, overrides, vipBonus = 0,
     choresPts,
     totalWeeklyPts,
     bountiesBreakdown: {
-      regularEnabled: bConf.regularEnabled !== false,
+      regularEnabled: !isAuctionWeek && bConf.regularEnabled !== false,
       regularTix: regularBountiesTix,
-      regularInputVal: regularTixVal,
-      boardBonusEnabled: Boolean(boardBonusTix > 0),
+      regularInputVal: isAuctionWeek ? 0 : regularTixVal,
+      boardBonusEnabled: !isAuctionWeek && Boolean(boardBonusTix > 0),
       boardBonusTix,
-      animalEnabled: bConf.animalEnabled !== false,
+      animalEnabled: !isAuctionWeek && bConf.animalEnabled !== false,
       animalTix: animalBountiesTix,
-      animalInputVal: animalTixVal,
+      animalInputVal: isAuctionWeek ? 0 : animalTixVal,
       totalBountiesTix: bountiesTix,
       tiles: bConf.tiles || {}
     },
     choresBreakdown: {
-      enabled: cConf.enabled !== false,
+      enabled: !isAuctionWeek && cConf.enabled !== false,
       choresTix,
-      choreInputVal: choreTixVal,
+      choreInputVal: isAuctionWeek ? 0 : choreTixVal,
       trackEnabled,
       trackTix,
       trackInputVal: trackTixVal
@@ -1594,9 +1598,12 @@ export function renderProjectionsView(proj) {
     return String(str || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  const isAuctionPlannerWeek = Boolean(activePlan.isAuctionWeek);
   const bData = activePlan.bountiesBreakdown;
   const tilesData = getActiveBountyCards(bData.tiles);
   const isBonusActive = bData.boardBonusTix > 0;
+  const displayActiveRegular = isAuctionPlannerWeek ? 0 : tilesData.activeRegularCount;
+  const displayActiveAnimal = isAuctionPlannerWeek ? 0 : tilesData.activeAnimalCount;
 
   const categoryGroupsHtml = BOUNTY_CATEGORIES.map(cat => {
     const catCards = tilesData.cards.filter(c => c.category === cat.key);
@@ -1606,12 +1613,14 @@ export function renderProjectionsView(proj) {
       const iconHtml = card.category === 'animals'
         ? renderAnimalIcon(card.icon || card.name, 32)
         : renderItemIcon(card.icon || card.name, '📦', 32);
+      const isCardActive = !isAuctionPlannerWeek && card.isActive;
+      const cardOnClick = isAuctionPlannerWeek ? '' : `onclick="togglePlannerBountyTile('${card.id}', '${currentWeekVal}')"`;
 
       return `
         <div
-          class="bounty-tile ${card.isActive ? 'active' : 'inactive'}"
-          title="${escapeAttr(card.name)}: ${card.tickets} Tickets (Click to toggle)"
-          onclick="togglePlannerBountyTile('${card.id}', '${currentWeekVal}')"
+          class="bounty-tile ${isCardActive ? 'active' : 'inactive'}"
+          title="${escapeAttr(card.name)}: ${isAuctionPlannerWeek ? '0 Tickets (Auction Week)' : `${card.tickets} Tickets (Click to toggle)`}"
+          ${cardOnClick}
         >
           <div class="bounty-tile-checkmark ${card.category === 'animals' ? 'sold-badge' : ''}">
             ${card.category === 'animals' ? 'Sold' : '✔'}
@@ -1638,16 +1647,23 @@ export function renderProjectionsView(proj) {
     `;
   }).join('');
 
+  const auctionNoticeColor = isDark ? '#FDE68A' : '#92400E';
+  const auctionBountyNoticeHtml = isAuctionPlannerWeek ? `
+      <div class="auction-week-notice" style="margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45); color: ${auctionNoticeColor}; font-size: 12px; font-weight: 700;">
+        🏁 Week 9 (Auction Week): Bounties do not reward Chapter Tickets this week (0 Tix).
+      </div>` : '';
+
   const bountiesSectionHtml = `
     <div class="bounty-game-board">
+      ${auctionBountyNoticeHtml}
       <!-- Board Top Summary & Actions -->
       <div class="bounty-board-top-bar">
         <div class="bounty-board-stats">
           <span class="bounty-stat-pill">
-            🌸 Regular: <strong>${bData.regularTix}</strong> Tix (${tilesData.activeRegularCount}/${tilesData.regularCount})
+            🌸 Regular: <strong>${bData.regularTix}</strong> Tix (${displayActiveRegular}/${tilesData.regularCount})
           </span>
           <span class="bounty-stat-pill">
-            🐔 Animals: <strong>${bData.animalTix}</strong> Tix (${tilesData.activeAnimalCount}/${tilesData.animalCount})
+            🐔 Animals: <strong>${bData.animalTix}</strong> Tix (${displayActiveAnimal}/${tilesData.animalCount})
           </span>
           <span class="bounty-stat-pill bonus-pill ${isBonusActive ? 'active' : ''}">
             🏆 Full Board: <strong>+${bData.boardBonusTix}</strong> Tix
@@ -1657,26 +1673,25 @@ export function renderProjectionsView(proj) {
           </span>
         </div>
         <div class="bounty-board-actions">
-          <button class="btn-wood-sm" onclick="toggleAllPlannerBountyTiles(true, '${currentWeekVal}')" title="Select all bounties on the board">
+          <button class="btn-wood-sm" ${isAuctionPlannerWeek ? 'disabled' : `onclick="toggleAllPlannerBountyTiles(true, '${currentWeekVal}')"`} title="Select all bounties on the board">
             ✔ All Bounties
           </button>
-          <button class="btn-wood-sm" onclick="toggleAllPlannerBountyTiles(false, '${currentWeekVal}')" title="Clear all bounties">
+          <button class="btn-wood-sm" ${isAuctionPlannerWeek ? 'disabled' : `onclick="toggleAllPlannerBountyTiles(false, '${currentWeekVal}')"`} title="Clear all bounties">
             ✖ Clear All
           </button>
         </div>
       </div>
 
       <!-- Categories with Plaques and Cards -->
-      <div class="bounty-categories-container">
+      <div class="bounty-categories-container" ${isAuctionPlannerWeek ? 'style="opacity: 0.55; pointer-events: none;"' : ''}>
         ${categoryGroupsHtml}
       </div>
 
       <!-- Full Board Completion Bonus (+100 Tix) Banner -->
       <div
         class="bounty-bonus-banner ${isBonusActive ? 'active' : ''}"
-        onclick="togglePlannerBounty('boardBonusEnabled', '${currentWeekVal}')"
-        style="cursor: pointer;"
-        title="Click to toggle Full Board Completion Bonus (+100 Tix)"
+        ${isAuctionPlannerWeek ? 'style="opacity: 0.55; cursor: not-allowed;"' : `onclick="togglePlannerBounty('boardBonusEnabled', '${currentWeekVal}')" style="cursor: pointer;"`}
+        title="${isAuctionPlannerWeek ? 'Disabled during Week 9 Auction Week (0 Tix)' : 'Click to toggle Full Board Completion Bonus (+100 Tix)'}"
       >
         <div class="bounty-bonus-info">
           <span class="bounty-bonus-tag">${isBonusActive ? 'AWARDED (+100)' : 'BOARD BONUS'}</span>
@@ -1700,20 +1715,20 @@ export function renderProjectionsView(proj) {
   const choresSectionHtml = `
     <div class="planner-sub-cards">
       <!-- Weekly Chores Card -->
-      <div class="planner-sub-card ${cData.enabled ? 'active' : ''}${isDark ? ' dark' : ''}">
+      <div class="planner-sub-card ${cData.enabled ? 'active' : ''}${isDark ? ' dark' : ''}" ${isAuctionPlannerWeek ? 'style="opacity: 0.7;"' : ''}>
         <div class="planner-sub-card-header">
           <label class="planner-sub-label">
             <input
               type="checkbox"
               ${cData.enabled ? 'checked' : ''}
-              onchange="togglePlannerChore('${currentWeekVal}')"
+              ${isAuctionPlannerWeek ? 'disabled' : `onchange="togglePlannerChore('${currentWeekVal}')"`}
             />
             <span class="planner-sub-title">🧹 Weekly Chores</span>
           </label>
           <span class="planner-sub-tix">${ticketIconHtml} <strong>${cData.choresTix}</strong> Tix</span>
         </div>
         <div class="planner-sub-body">
-          <span class="planner-sub-desc">Estimated weekly tickets from completing chores:</span>
+          <span class="planner-sub-desc">${isAuctionPlannerWeek ? '🏁 Week 9 (Auction Week): Chores do not reward Chapter Tickets this week (0 Tix).' : 'Estimated weekly tickets from completing chores:'}</span>
           <div class="planner-direct-input-wrap${isDark ? ' dark' : ''}">
             <input
               id="choreTixInput"
@@ -1723,7 +1738,7 @@ export function renderProjectionsView(proj) {
               step="1"
               value="${cData.choreInputVal}"
               class="planner-direct-num-input${isDark ? ' dark' : ''}"
-              ${!cData.enabled ? 'disabled' : ''}
+              ${(!cData.enabled || isAuctionPlannerWeek) ? 'disabled' : ''}
               onfocus="this.select()"
               onkeydown="if(event.key === 'Enter') this.blur()"
               onchange="setPlannerChoreTix(this.value, '${currentWeekVal}')"

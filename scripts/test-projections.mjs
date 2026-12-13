@@ -16,6 +16,7 @@ import {
   categorizeBounty,
   getActiveBountyCards,
   setPlannerSectionTab,
+  setPlannerOverrideWeek,
   TRACK_POINTS_RATES,
   calculatePointsFromTickets
 } from '../js/projections.js';
@@ -451,8 +452,13 @@ console.log('Test 13: Verifying direct ticket inputs & Week 9 Auction overrides.
   assert.strictEqual(planCustom.choresTix, 14, `Expected 14 chores tix, got ${planCustom.choresTix}`);
   assert.strictEqual(planCustom.totalWeeklyTix, 69, `Expected 69 total weekly tix, got ${planCustom.totalWeeklyTix}`);
 
-  // Case C: Week 9 (Auction Week) specific override with higher custom input & board bonus
+  // Case C: Week 8 specific override with higher custom input & board bonus, plus Week 9 Auction zeroing
   const overrides = {
+    8: {
+      ...template,
+      bounties: { ...template.bounties, regularTix: 40, animalTix: 45, boardBonusEnabled: true },
+      chores: { ...template.chores, choresTix: 25 }
+    },
     9: {
       ...template,
       bounties: { ...template.bounties, regularTix: 40, animalTix: 45, boardBonusEnabled: true },
@@ -460,21 +466,29 @@ console.log('Test 13: Verifying direct ticket inputs & Week 9 Auction overrides.
     }
   };
 
+  const planW7 = calculateWeekNpcPlan(7, template, overrides, 0, 0);
+  assert.strictEqual(planW7.isOverride, false);
+  assert.strictEqual(planW7.bountiesTix, 55);
+
   const planW8 = calculateWeekNpcPlan(8, template, overrides, 0, 0);
-  assert.strictEqual(planW8.isOverride, false);
-  assert.strictEqual(planW8.bountiesTix, 55);
+  assert.strictEqual(planW8.isOverride, true);
+  // 40 regular + 45 animal + 100 bonus = 185
+  assert.strictEqual(planW8.bountiesTix, 185, `Week 8 bounties should be 185, got ${planW8.bountiesTix}`);
+  assert.strictEqual(planW8.choresTix, 25, `Week 8 chores should be 25, got ${planW8.choresTix}`);
+  assert.strictEqual(planW8.totalWeeklyTix, 210, `Week 8 total should be 210, got ${planW8.totalWeeklyTix}`);
 
   const planW9 = calculateWeekNpcPlan(9, template, overrides, 0, 0);
   assert.strictEqual(planW9.isOverride, true);
-  // 40 regular + 45 animal + 100 bonus = 185
-  assert.strictEqual(planW9.bountiesTix, 185, `Week 9 auction bounties should be 185, got ${planW9.bountiesTix}`);
-  assert.strictEqual(planW9.choresTix, 25, `Week 9 auction chores should be 25, got ${planW9.choresTix}`);
-  assert.strictEqual(planW9.totalWeeklyTix, 210, `Week 9 auction total should be 210, got ${planW9.totalWeeklyTix}`);
+  assert.strictEqual(planW9.isAuctionWeek, true);
+  assert.strictEqual(planW9.bountiesTix, 0, `Week 9 auction bounties should be 0, got ${planW9.bountiesTix}`);
+  assert.strictEqual(planW9.choresTix, 0, `Week 9 auction chores should be 0, got ${planW9.choresTix}`);
+  assert.strictEqual(planW9.totalWeeklyTix, 0, `Week 9 auction total without deliv/logins should be 0, got ${planW9.totalWeeklyTix}`);
 
   console.log(`  ✓ Default: Bounties ${planDefault.bountiesTix} Tix, Chores ${planDefault.choresTix} Tix (Total: ${planDefault.totalWeeklyTix})`);
   console.log(`  ✓ Template Inputs: Bounties ${planCustom.bountiesTix} Tix, Chores ${planCustom.choresTix} Tix (Total: ${planCustom.totalWeeklyTix})`);
-  console.log(`  ✓ Week 9 (Auction) Override: Bounties ${planW9.bountiesTix} Tix, Chores ${planW9.choresTix} Tix (Total: ${planW9.totalWeeklyTix})`);
-  console.log('✅ TEST 13 PASSED: Custom ticket inputs for bounties and chores verified.\n');
+  console.log(`  ✓ Week 8 Override: Bounties ${planW8.bountiesTix} Tix, Chores ${planW8.choresTix} Tix (Total: ${planW8.totalWeeklyTix})`);
+  console.log(`  ✓ Week 9 (Auction): Bounties ${planW9.bountiesTix} Tix, Chores ${planW9.choresTix} Tix (Total: ${planW9.totalWeeklyTix})`);
+  console.log('✅ TEST 13 PASSED: Custom ticket inputs and Week 9 Auction rule verified.\n');
 }
 
 // -------------------------------------------------------------
@@ -939,4 +953,51 @@ console.log('Test 22: Verifying Replaceable Track Level registry & Projection UI
   console.log('✅ TEST 22 PASSED: Replaceable Track Level & Projection UI verified.\n');
 }
 
-console.log('🎉 ALL 22 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');
+// ---------------------------------------------------------------------------
+// Test 23: Week 9 (Auction Week) Zeroes Chores & Bounties Across Plan, Roadmap & UI
+// ---------------------------------------------------------------------------
+console.log('Test 23: Verifying Week 9 Auction Week keeps Deliveries/Logins and zeroes Bounties/Chores...');
+{
+  const planW8Full = calculateWeekNpcPlan(8, DEFAULT_PLANNER_TEMPLATE, {}, 0, 0);
+  const planW9Full = calculateWeekNpcPlan(9, DEFAULT_PLANNER_TEMPLATE, {}, 0, 0);
+
+  assert.strictEqual(planW9Full.isAuctionWeek, true);
+  assert.strictEqual(planW9Full.delivTix, planW8Full.delivTix, 'Deliveries unchanged in Week 9');
+  assert.strictEqual(planW9Full.loginsTix, planW8Full.loginsTix, 'Daily logins unchanged in Week 9');
+  assert.strictEqual(planW9Full.bountiesTix, 0, 'Week 9 bounties must be 0');
+  assert.strictEqual(planW9Full.bountiesPts, 0, 'Week 9 bounties track pts must be 0');
+  assert.strictEqual(planW9Full.choresTix, 0, 'Week 9 chores must be 0');
+  assert.strictEqual(planW9Full.choresPts, 0, 'Week 9 chores track pts must be 0');
+  assert.strictEqual(planW9Full.totalWeeklyTix, planW9Full.delivTix + planW9Full.loginsTix);
+
+  const displayItems = buildMockDisplayItems(2, 100, 50);
+  setProjectionScenario('planned');
+  const proj = calculateProjections(displayItems, '2026-11-23', 3000, 12, { trackTickets: 0, loginTickets: 0 });
+  const rowW8 = proj.roadmap.find(r => r.weekNum === 8);
+  const rowW9 = proj.roadmap.find(r => r.weekNum === 9);
+  assert.ok(rowW9.value < rowW8.value, `Week 9 roadmap tickets (${rowW9.value}) must be lower than Week 8 (${rowW8.value}) due to 0 bounties/chores`);
+  assert.ok(rowW9.pts < rowW8.pts, `Week 9 roadmap pts (${rowW9.pts}) must be lower than Week 8 (${rowW8.pts})`);
+
+  const mockContainer = { innerHTML: '' };
+  globalThis.document = {
+    getElementById: (id) => id === 'weeklyProjectionsContainer' ? mockContainer : null,
+    body: { classList: { contains: () => false } }
+  };
+  setPlannerOverrideWeek('9');
+  setPlannerSectionTab('bounties');
+  const projW9Bounties = calculateProjections(displayItems, '2026-11-23', 3000, 12, { trackTickets: 0, loginTickets: 0 });
+  renderProjectionsView(projW9Bounties);
+  assert.ok(mockContainer.innerHTML.includes('Week 9 (Auction Week): Bounties do not reward Chapter Tickets'), 'Must display Week 9 Auction Bounties notice');
+
+  setPlannerSectionTab('chores');
+  const projW9Chores = calculateProjections(displayItems, '2026-11-23', 3000, 12, { trackTickets: 0, loginTickets: 0 });
+  renderProjectionsView(projW9Chores);
+  assert.ok(mockContainer.innerHTML.includes('Week 9 (Auction Week): Chores do not reward Chapter Tickets'), 'Must display Week 9 Auction Chores notice');
+
+  setPlannerOverrideWeek('template');
+  setPlannerSectionTab('deliveries');
+  console.log(`  ✓ Week 8: ${rowW8.value} Tix / ${rowW8.pts} Pts vs Week 9 (Auction): ${rowW9.value} Tix / ${rowW9.pts} Pts`);
+  console.log('✅ TEST 23 PASSED: Week 9 Auction Week Bounties & Chores 0-ticket rule verified.\n');
+}
+
+console.log('🎉 ALL 23 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');
