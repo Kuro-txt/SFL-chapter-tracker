@@ -7,7 +7,9 @@ import {
   getDirectMarketPrice,
   getItemUnitPrice,
   doesItemUseCustomPrices,
-  recomputeTaskCost
+  recomputeTaskCost,
+  cloneTaskWithBaselineCosts,
+  getBaselineCostForTask
 } from '../pricing.js';
 import {
   state,
@@ -18,6 +20,7 @@ import {
   applyCustomPricesToItems,
   recomputeCoinCosts
 } from '../js/state.js';
+import { saveProgressToCloudKV } from '../js/api.js';
 import {
   openCustomPricesModal,
   filterCustomPricesList,
@@ -289,6 +292,141 @@ console.log('Test 5: Verifying Tax % deduction (cost - tax%), 0% unchanged, and 
   assert.ok(Math.abs(state.globalData.chores[0].cost - 0.2) < 1e-9);
 
   console.log('✅ TEST 5 PASSED: Tax % deduction, 0% no-op, idempotency, and rollback verified.\n');
+}
+
+// Test 6: Cloud Save DB Isolation (saveVault payload never saves customPrices/tax, keeps manual userCost)
+console.log('Test 6: Verifying SAVE IN CLOUD payload excludes customPrices & tax while keeping manual userCost...');
+{
+  const todayStr = new Date().toISOString().split('T')[0];
+  state.currentUser = 'testuser';
+  state.currentVaultData = { farmId: '12345', weeks: {} };
+  state.priceMap = { ...BASELINE_PRICES, sfl_coin_rate: 1000, coins: 0.001, coin: 0.001 };
+  state.globalData = {
+    deliveries: [
+      {
+        id: 'deliv_bert_d10',
+        from: 'bert',
+        name: 'bert',
+        completed: true,
+        checked: true,
+        completedAt: 1795000000000,
+        completedDate: todayStr,
+        itemDetails: [{ name: 'Stone', qty: 10, unitPrice: 0.1, lineCost: 1.0 }],
+        itemsCost: 1.0,
+        cost: 1.0
+      }
+    ],
+    archiveDeliveries: [
+      {
+        id: 'deliv_bert_d10',
+        from: 'bert',
+        name: 'bert',
+        completed: true,
+        checked: true,
+        completedAt: 1795000000000,
+        completedDate: todayStr,
+        itemDetails: [{ name: 'Stone', qty: 10, unitPrice: 0.1, lineCost: 1.0 }],
+        itemsCost: 1.0,
+        cost: 1.0
+      },
+      {
+        id: 'deliv_pharaoh_d5',
+        from: 'pharaoh',
+        name: 'pharaoh',
+        completed: true,
+        checked: true,
+        completedDate: todayStr,
+        isCustomCost: true,
+        userCost: 2.0,
+        itemDetails: [{ name: 'Wood', qty: 10, unitPrice: 0.1, lineCost: 1.0 }],
+        itemsCost: 2.0,
+        cost: 2.0
+      }
+    ],
+    bounties: [
+      { id: 'b_iso', name: 'Eggplant', cost: 1.0, itemsCost: 1.0, completed: true, checked: true }
+    ],
+    chores: [
+      { id: 'c_iso', items: { wood: 10 }, cost: 0.2, itemsCost: 0.2, completed: true, checked: true }
+    ]
+  };
+
+  saveCustomPricesConfig({ stone: 0.5, wood: 0 });
+  saveTaxPercentConfig(25);
+  applyCustomPricesToItems();
+
+  // Browser UI sees taxed custom prices:
+  // bert stone=0.5*10*0.75=3.75; manual pharaoh=2.0; bounty=1.0*0.75=0.75; chore=0
+  assert.ok(Math.abs(state.globalData.deliveries[0].cost - 3.75) < 1e-9);
+  assert.strictEqual(state.globalData.archiveDeliveries[1].cost, 2.0);
+  assert.ok(Math.abs(state.globalData.bounties[0].cost - 0.75) < 1e-9);
+  assert.strictEqual(state.globalData.chores[0].cost, 0);
+
+  // Direct clone helper checks
+  const clonedBert = cloneTaskWithBaselineCosts(state.globalData.deliveries[0], state.priceMap);
+  assert.ok(Math.abs(clonedBert.cost - 1.0) < 1e-9);
+  assert.strictEqual(clonedBert.marketCost, undefined);
+  assert.strictEqual(clonedBert.itemDetails[0].marketUnitPrice, undefined);
+  assert.strictEqual(getBaselineCostForTask(state.globalData.archiveDeliveries[1], state.priceMap), 2.0);
+
+  let capturedPayload = null;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, opts) => {
+    capturedPayload = JSON.parse(opts.body);
+    return {
+      ok: true,
+      json: async () => ({
+        success: true,
+        vaultData: {
+          ...capturedPayload,
+          logs: capturedPayload.logs,
+          weeks: capturedPayload.weeks
+        }
+      })
+    };
+  };
+
+  const origLocalStorage = globalThis.localStorage;
+  const memStore = {};
+  globalThis.localStorage = {
+    getItem: (k) => memStore[k] ?? null,
+    setItem: (k, v) => { memStore[k] = String(v); },
+    removeItem: (k) => { delete memStore[k]; }
+  };
+
+  globalThis.document = {
+    getElementById: (id) => {
+      if (id === 'farmId') return { value: '12345' };
+      if (id === 'trackCostInput') return { value: '0' };
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+
+  try {
+    await saveProgressToCloudKV(true);
+  } finally {
+    globalThis.fetch = origFetch;
+    globalThis.localStorage = origLocalStorage;
+  }
+
+  assert.ok(capturedPayload, 'saveProgressToCloudKV must invoke fetch payload');
+  assert.strictEqual(capturedPayload.customPrices, undefined, 'DB payload must NOT contain customPrices');
+  assert.strictEqual(capturedPayload.taxPercent, undefined, 'DB payload must NOT contain taxPercent');
+
+  // Verify DB payload stored exact untaxed market baseline costs (1.0 bert + 2.0 manual pharaoh + 1.0 bounty + 0.2 chore = 4.2)
+  assert.ok(Math.abs(capturedPayload.cumulativeCost - 4.2) < 1e-9, `Expected 4.2 baseline cumulativeCost, got ${capturedPayload.cumulativeCost}`);
+  assert.ok(Math.abs(capturedPayload.deliveries[0].cost - 1.0) < 1e-9);
+  assert.strictEqual(capturedPayload.archiveDeliveries.find(d => d.id === 'deliv_pharaoh_d5').cost, 2.0);
+  assert.ok(Math.abs(capturedPayload.bounties[0].cost - 1.0) < 1e-9);
+  assert.ok(Math.abs(capturedPayload.chores[0].cost - 0.2) < 1e-9);
+
+  // Live UI state keeps showing custom prices + 25% tax right after cloud save completes
+  assert.ok(Math.abs(state.globalData.deliveries[0].cost - 3.75) < 1e-9);
+  assert.ok(Math.abs(state.globalData.bounties[0].cost - 0.75) < 1e-9);
+  assert.strictEqual(state.globalData.chores[0].cost, 0);
+
+  console.log('✅ TEST 6 PASSED: DB payload isolated cleanly; manual userCost & UI state preserved.\n');
 }
 
 console.log('🎉 ALL CUSTOM RESOURCE PRICES TESTS PASSED WITH 100% SUCCESS! 🚀');

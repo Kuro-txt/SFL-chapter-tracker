@@ -11,9 +11,10 @@ import {
   getActiveBoostsCostSfl,
   getBoostCostsConfig,
   getCoinRatio,
+  getEffectiveMarketPriceMap,
   applyCustomPricesToItems
 } from './state.js';
-import { BASELINE_PRICES } from '../pricing.js';
+import { BASELINE_PRICES, cloneTaskWithBaselineCosts, getBaselineCostForTask } from '../pricing.js';
 import { recalculateAll } from './render.js';
 import { calculateTrackTickets } from './chapter-tracks.js';
 
@@ -511,6 +512,7 @@ export async function saveProgressToCloudKV(silent = false) {
 
   const todayDate = new Date().toISOString().split('T')[0];
   const currentWeekMonday = getMondayBasedWeekId();
+  const savePriceMap = getEffectiveMarketPriceMap();
 
   let totalEarnedTix = 0;
   let totalEarnedCost = 0;
@@ -519,7 +521,7 @@ export async function saveProgressToCloudKV(silent = false) {
   let calculatedTotalTickets = trackTickets + dailyLoginTickets;
   let calculatedTotalCost = trackCost + getActiveBoostsCostSfl();
 
-  // 1. Deliveries Calculation
+  // 1. Deliveries Calculation (using baseline market costs so client customPrices/tax never leak to DB)
   const masterDeliveries = getDeliveryRecords();
   const npcDoubleClaimedInSave = new Set();
 
@@ -572,7 +574,7 @@ export async function saveProgressToCloudKV(silent = false) {
       }
 
       calculatedTotalTickets += yieldAmt;
-      const lineCost = (d.itemsCost || d.cost || 0);
+      const lineCost = getBaselineCostForTask(d, savePriceMap);
       calculatedTotalCost += lineCost;
 
       if (isToday) {
@@ -596,7 +598,7 @@ export async function saveProgressToCloudKV(silent = false) {
       const isManual = Boolean(b.isManual) || (typeof b.id === 'string' && b.id.startsWith('manual_'));
       const isFixedTix = isManual || Boolean(b.isCustomTickets) || b.userTickets !== undefined;
       const yieldAmt = isFixedTix ? (b.userTickets !== undefined ? b.userTickets : base) : (base + boostCount);
-      const lineCost = (b.itemsCost || b.cost || 0);
+      const lineCost = getBaselineCostForTask(b, savePriceMap);
       calculatedTotalTickets += yieldAmt;
       calculatedTotalCost += lineCost;
     }
@@ -612,20 +614,28 @@ export async function saveProgressToCloudKV(silent = false) {
       const base = c.baseTickets !== undefined ? c.baseTickets : (c.tickets || 1);
       const isManual = Boolean(c.isManual) || (typeof c.id === 'string' && c.id.startsWith('manual_'));
       const yieldAmt = c.isManual ? base : (base + vipBonus + boostCount);
-      const lineCost = (c.itemsCost || c.cost || 0);
+      const lineCost = getBaselineCostForTask(c, savePriceMap);
       calculatedTotalTickets += yieldAmt;
       calculatedTotalCost += lineCost;
     }
   });
 
-  // 4. Past Weeks Preservation & Cumulative Totals
+  // 4. Past Weeks Preservation & Cumulative Totals (cloned with baseline market costs)
   const existingWeeks = state.globalData?.cloudHistory?.weeks || state.currentVaultData?.weeks || {};
-  const mergedWeeks = { ...existingWeeks };
+  const mergedWeeks = {};
+  Object.entries(existingWeeks).forEach(([wkKey, wk]) => {
+    if (!wk || typeof wk !== 'object') return;
+    mergedWeeks[wkKey] = {
+      ...wk,
+      bounties: (wk.bounties || []).map(b => cloneTaskWithBaselineCosts(b, savePriceMap)),
+      chores: (wk.chores || []).map(c => cloneTaskWithBaselineCosts(c, savePriceMap))
+    };
+  });
 
   mergedWeeks[currentWeekMonday] = {
     weekId: currentWeekMonday,
-    bounties: state.globalData?.bounties || [],
-    chores: state.globalData?.chores || []
+    bounties: (state.globalData?.bounties || []).map(b => cloneTaskWithBaselineCosts(b, savePriceMap)),
+    chores: (state.globalData?.chores || []).map(c => cloneTaskWithBaselineCosts(c, savePriceMap))
   };
 
   Object.entries(mergedWeeks).forEach(([wkKey, wk]) => {
@@ -636,14 +646,14 @@ export async function saveProgressToCloudKV(silent = false) {
         const isFixedTix = isMan || Boolean(b.isCustomTickets) || b.userTickets !== undefined;
         const bBase = b.userTickets !== undefined ? b.userTickets : (b.baseTickets || b.tickets || 0);
         calculatedTotalTickets += (isFixedTix ? bBase : (bBase + boostCount));
-        calculatedTotalCost += (b.itemsCost || b.cost || 0);
+        calculatedTotalCost += getBaselineCostForTask(b, savePriceMap);
       }
     });
     (wk.chores || []).forEach(c => {
       if (c.completed || c.checked) {
         const isMan = Boolean(c.isManual) || (typeof c.id === 'string' && c.id.startsWith('manual_'));
         calculatedTotalTickets += (isMan ? (c.baseTickets || c.tickets || 1) : ((c.baseTickets || c.tickets || 1) + vipBonus + boostCount));
-        calculatedTotalCost += (c.itemsCost || c.cost || 0);
+        calculatedTotalCost += getBaselineCostForTask(c, savePriceMap);
       }
     });
     // Add +100 bounty board bonus for past weeks if all regular bounties are completed
@@ -671,6 +681,8 @@ export async function saveProgressToCloudKV(silent = false) {
   const logs = [logEntry, ...pastLogs].slice(0, 60);
   state.globalData.cloudHistory.logs = logs;
 
+  const cleanList = (arr) => (Array.isArray(arr) ? arr.map(item => cloneTaskWithBaselineCosts(item, savePriceMap)) : []);
+
   const payload = {
     username: state.currentUser,
     farmId,
@@ -686,12 +698,12 @@ export async function saveProgressToCloudKV(silent = false) {
     lastDailyLoginDate: localStorage.getItem('sfl_daily_login_last_date') || todayDate,
     weeks: mergedWeeks,
     logs,
-    deliveries: state.globalData?.deliveries || [],
-    archiveDeliveries: masterDeliveries,
-    bounties: state.globalData?.bounties || [],
-    archiveBounties: state.globalData?.archiveBounties || [],
-    chores: state.globalData?.chores || [],
-    archiveChores: state.globalData?.archiveChores || [],
+    deliveries: cleanList(state.globalData?.deliveries),
+    archiveDeliveries: cleanList(masterDeliveries),
+    bounties: cleanList(state.globalData?.bounties),
+    archiveBounties: cleanList(state.globalData?.archiveBounties),
+    chores: cleanList(state.globalData?.chores),
+    archiveChores: cleanList(state.globalData?.archiveChores),
     milestones: state.globalData?.milestones || {},
     npcSnapshots: state.globalData?.npcSnapshots || state.currentVaultData?.npcSnapshots || {},
     chapterLogs: state.currentVaultData?.chapterLogs || JSON.parse(localStorage.getItem('sfl_chapter_logs') || '[]')

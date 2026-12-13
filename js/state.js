@@ -197,16 +197,23 @@ export function saveTaxPercentConfig(val) {
   return sanitized;
 }
 
+/** Builds effective market priceMap with current coinRatio rate applied (no custom overrides). */
+export function getEffectiveMarketPriceMap() {
+  const ratio = getCoinRatio();
+  const isFree = ratio === 0;
+  return {
+    ...BASELINE_PRICES,
+    ...(state.priceMap || {}),
+    sfl_coin_rate: ratio,
+    coins: isFree ? 0 : (1 / ratio),
+    coin: isFree ? 0 : (1 / ratio)
+  };
+}
+
 /** Resolves market unit price for an item from state.priceMap (and recipes fallback). */
 export function getMarketUnitPrice(itemName) {
   if (!itemName) return 0;
-  const priceMap = { ...BASELINE_PRICES, ...(state.priceMap || {}) };
-  const ratio = getCoinRatio();
-  const isFree = ratio === 0;
-  priceMap['sfl_coin_rate'] = ratio;
-  priceMap['coins'] = isFree ? 0 : (1 / ratio);
-  priceMap['coin'] = isFree ? 0 : (1 / ratio);
-  return getItemUnitPrice(itemName, priceMap, {});
+  return getItemUnitPrice(itemName, getEffectiveMarketPriceMap(), {});
 }
 
 function forEachTaskRecord(fn) {
@@ -230,15 +237,7 @@ function forEachTaskRecord(fn) {
 export function applyCustomPricesToItems() {
   const customPrices = getCustomPrices();
   const taxPercent = getTaxPercent();
-  const ratio = getCoinRatio();
-  const isFree = ratio === 0;
-  const effectivePriceMap = {
-    ...BASELINE_PRICES,
-    ...(state.priceMap || {}),
-    sfl_coin_rate: ratio,
-    coins: isFree ? 0 : (1 / ratio),
-    coin: isFree ? 0 : (1 / ratio)
-  };
+  const effectivePriceMap = getEffectiveMarketPriceMap();
   forEachTaskRecord(item => recomputeTaskCost(item, effectivePriceMap, customPrices, taxPercent));
 }
 

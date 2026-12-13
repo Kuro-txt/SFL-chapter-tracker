@@ -368,3 +368,87 @@ export function recomputeTaskCost(item, priceMap = {}, customPrices = {}, taxPer
     item.cost = taxedCost;
   }
 }
+
+/**
+ * Returns a non-mutating clone of a task with client-only customPrices and tax % stripped
+ * (restoring untaxed market baseline costs and deleting temporary snapshot keys).
+ * Preserves explicit manual userCost / isCustomCost edits intact.
+ */
+export function cloneTaskWithBaselineCosts(item, priceMap = {}) {
+  if (!item || typeof item !== 'object') return item;
+  const clone = { ...item };
+  delete clone.marketCost;
+
+  if (clone.isCustomCost || clone.userCost !== undefined) {
+    if (Array.isArray(item.itemDetails)) {
+      clone.itemDetails = item.itemDetails.map(d => {
+        if (!d || typeof d !== 'object') return d;
+        const detCopy = { ...d };
+        delete detCopy.marketUnitPrice;
+        return detCopy;
+      });
+    }
+    return clone;
+  }
+
+  const effectivePriceMap = { ...BASELINE_PRICES, ...(priceMap || {}) };
+
+  if (Array.isArray(item.itemDetails) && item.itemDetails.length > 0) {
+    let totalCost = 0;
+    clone.itemDetails = item.itemDetails.map(d => {
+      if (!d || typeof d !== 'object') return d;
+      const detCopy = { ...d };
+      const qty = typeof detCopy.qty === 'number' ? detCopy.qty : parseFloat(detCopy.qty) || 0;
+      const cName = String(detCopy.name || '').toLowerCase().trim();
+
+      let baseUnit;
+      if (cName === 'coins' || cName === 'coin') {
+        baseUnit = getDirectMarketPrice('coins', effectivePriceMap, null);
+      } else {
+        baseUnit = detCopy.marketUnitPrice !== undefined ? detCopy.marketUnitPrice : (detCopy.unitPrice || 0);
+      }
+
+      delete detCopy.marketUnitPrice;
+      detCopy.unitPrice = baseUnit;
+      detCopy.lineCost = qty * baseUnit;
+      totalCost += detCopy.lineCost;
+      return detCopy;
+    });
+
+    clone.itemsCost = totalCost;
+    clone.cost = totalCost;
+    return clone;
+  }
+
+  if (item.items && typeof item.items === 'object' && Object.keys(item.items).length > 0) {
+    const entries = Object.entries(item.items);
+    const hasOnlyCoins = entries.every(([ing]) => {
+      const c = String(ing || '').toLowerCase().trim();
+      return c === 'coins' || c === 'coin';
+    });
+    if (hasOnlyCoins) {
+      const coinPrice = getDirectMarketPrice('coins', effectivePriceMap, null);
+      const coinSum = entries.reduce((s, [, qty]) => s + (parseFloat(qty) || 0) * coinPrice, 0);
+      clone.itemsCost = coinSum;
+      clone.cost = coinSum;
+      return clone;
+    }
+  }
+
+  if (item.marketCost !== undefined) {
+    clone.itemsCost = item.marketCost;
+    clone.cost = item.marketCost;
+  }
+
+  return clone;
+}
+
+/** Returns the untaxed baseline market SFL cost (or preserved manual userCost) for any task. */
+export function getBaselineCostForTask(item, priceMap = {}) {
+  if (!item || typeof item !== 'object') return 0;
+  if (item.isCustomCost || item.userCost !== undefined) {
+    return item.userCost !== undefined ? item.userCost : (item.cost || item.itemsCost || 0);
+  }
+  const cloned = cloneTaskWithBaselineCosts(item, priceMap);
+  return cloned.itemsCost !== undefined ? cloned.itemsCost : (cloned.cost || 0);
+}

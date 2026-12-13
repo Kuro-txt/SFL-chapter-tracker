@@ -11,8 +11,10 @@ import {
   getMondayBasedWeekId,
   isAnimalBounty,
   hasWeeklyBountiesBonus,
-  getActiveBoostsCostSfl
+  getActiveBoostsCostSfl,
+  getEffectiveMarketPriceMap
 } from './state.js';
+import { getBaselineCostForTask } from '../pricing.js';
 
 export function getStoredChapterLogs() {
   let logs = [];
@@ -430,6 +432,7 @@ export async function snapshotCurrentChapter() {
 
   const vipBonus = getActiveVipBonus(); // 2 if VIP, 0 otherwise
   const curWeekMonday = getMondayBasedWeekId();
+  const baselinePriceMap = getEffectiveMarketPriceMap();
 
   // Helper to accurately identify manual tasks
   const isManTask = (item) => Boolean(item?.isManual) || (typeof item?.id === 'string' && item?.id?.startsWith('manual_'));
@@ -445,7 +448,7 @@ export async function snapshotCurrentChapter() {
     const base = d.baseTickets !== undefined ? d.baseTickets : (d.tickets || 2);
     const isManual = isManTask(d);
     const wasDouble = Boolean(d.hasDoubleBonus) && !Boolean(d.isStacked);
-    const cost = (d.itemsCost || d.cost || 0);
+    const cost = getBaselineCostForTask(d, baselinePriceMap);
     delivCost += cost;
 
     const dDate = d.completedAt || d.completedDate;
@@ -511,7 +514,7 @@ export async function snapshotCurrentChapter() {
         const isCustom = Boolean(b.isCustomTickets) || b.userTickets !== undefined;
         const isFixedTix = isMan || isCustom;
         const t = b.userTickets !== undefined ? b.userTickets : (b.baseTickets || b.tickets || 0);
-        const c = b.itemsCost || b.cost || 0;
+        const c = getBaselineCostForTask(b, baselinePriceMap);
         stat.baseTickets += t;
         stat.cost += c;
         if (isFixedTix) {
@@ -553,7 +556,7 @@ export async function snapshotCurrentChapter() {
         const isCustom = Boolean(c.isCustomTickets) || c.userTickets !== undefined;
         const isFixedTix = isMan || isCustom;
         const base = c.userTickets !== undefined ? c.userTickets : (c.baseTickets || c.tickets || 1);
-        const cCost = (c.itemsCost || c.cost || 0);
+        const cCost = getBaselineCostForTask(c, baselinePriceMap);
         stat.baseTickets += base;
         stat.cost += cCost;
         choreBaseTix += base;
