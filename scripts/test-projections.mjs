@@ -15,8 +15,15 @@ import {
   BOUNTY_CATEGORIES,
   categorizeBounty,
   getActiveBountyCards,
-  setPlannerSectionTab
+  setPlannerSectionTab,
+  TRACK_POINTS_RATES,
+  calculatePointsFromTickets
 } from '../js/projections.js';
+import {
+  ACTIVE_CHAPTER_NAME,
+  CHAPTER_TRACK_REGISTRY,
+  getTrackProgressFromPoints
+} from '../js/chapter-tracks.js';
 
 console.log('🧪 Starting Verification Tests for Ticket Projections & Forecasting Engine...\n');
 
@@ -818,4 +825,118 @@ console.log('Test 20: Verifying Bounty Board Game-Like Interface HTML Structure 
   console.log('✅ TEST 20 PASSED: Bounty Board UI integrity verified.\n');
 }
 
-console.log('🎉 ALL 20 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');
+// ---------------------------------------------------------------------------
+// Test 21: Track Points Conversion Math (+100 Board Bonus = +500 Pts)
+// ---------------------------------------------------------------------------
+console.log('Test 21: Verifying Track Points rates & weekly plan math...');
+{
+  assert.strictEqual(TRACK_POINTS_RATES.delivery, 5);
+  assert.strictEqual(TRACK_POINTS_RATES.bounty, 5);
+  assert.strictEqual(TRACK_POINTS_RATES.chore, 3);
+  assert.strictEqual(TRACK_POINTS_RATES.login, 0);
+  assert.strictEqual(TRACK_POINTS_RATES.track, 0);
+
+  // Delivery=10 (50), Bounty=120 incl +100 bonus (600), Chore=10 (30) => 680 pts
+  assert.strictEqual(
+    calculatePointsFromTickets({ delivTix: 10, bountiesTix: 120, choresTix: 10 }),
+    680
+  );
+
+  const testTemplate = {
+    ...DEFAULT_PLANNER_TEMPLATE,
+    doubleDeliveryDays: 0,
+    npcs: {
+      ...Object.fromEntries(CORE_CHAPTER_NPCS.map(n => [n.id, { enabled: false, daysPerWeek: 7, doubleDelivery: false }])),
+      pumpkin_pete: { enabled: true, daysPerWeek: 7, doubleDelivery: false } // 7 * 1 = 7 tix -> 35 pts
+    },
+    bounties: {
+      regularEnabled: true,
+      regularTix: 20, // 100 pts
+      boardBonusEnabled: true, // +100 tix -> 500 pts
+      animalEnabled: true,
+      animalTix: 10 // 50 pts
+    },
+    chores: {
+      enabled: true,
+      choresTix: 10, // 30 pts
+      trackEnabled: true,
+      trackTix: 210 // 0 pts
+    },
+    logins: {
+      enabled: true,
+      daysPerWeek: 7 // 7 tix -> 0 pts
+    }
+  };
+
+  const plan = calculateWeekNpcPlan('template', testTemplate, {}, 0, 0);
+  assert.strictEqual(plan.delivTix, 7);
+  assert.strictEqual(plan.delivPts, 35);
+  assert.strictEqual(plan.bountiesTix, 130); // 20 + 100 + 10
+  assert.strictEqual(plan.bountiesPts, 650); // 130 * 5
+  assert.strictEqual(plan.choresTix, 10);
+  assert.strictEqual(plan.choresPts, 30); // 10 * 3
+  assert.strictEqual(plan.loginsTix, 7);
+  assert.strictEqual(plan.trackTix, 210);
+  assert.strictEqual(plan.totalWeeklyPts, 715); // 35 + 650 + 30 + 0 + 0
+
+  console.log('  ✓ Delivery (5 pts), Bounty + Board Bonus (5 pts), Chore (3 pts), Logins & Track (0 pts) verified');
+  console.log('✅ TEST 21 PASSED: Track Points weekly planner math verified.\n');
+}
+
+// ---------------------------------------------------------------------------
+// Test 22: Replaceable Chapter Track Registry, Milestones & UI Rendering
+// ---------------------------------------------------------------------------
+console.log('Test 22: Verifying Replaceable Track Level registry & Projection UI...');
+{
+  assert.ok(CHAPTER_TRACK_REGISTRY[ACTIVE_CHAPTER_NAME], 'ACTIVE_CHAPTER_NAME must exist in CHAPTER_TRACK_REGISTRY');
+
+  const p0 = getTrackProgressFromPoints(0);
+  assert.strictEqual(p0.level, 0);
+  assert.strictEqual(p0.maxLevel, CHAPTER_TRACK_REGISTRY[ACTIVE_CHAPTER_NAME].milestones.length);
+
+  const pCave = getTrackProgressFromPoints(17494, 'Cave Dwellers');
+  assert.strictEqual(pCave.chapterName, 'Cave Dwellers');
+  assert.strictEqual(pCave.level, 35);
+  assert.strictEqual(pCave.maxLevel, 60);
+
+  const pAscension = getTrackProgressFromPoints(17494, 'Ascension Age');
+  assert.strictEqual(pAscension.chapterName, 'Ascension Age');
+  assert.ok(pAscension.level > 0 && pAscension.maxLevel > 0);
+
+  // Verify calculateProjections uses live chapterPoints without mutating vault data
+  const vaultSnapshot = { username: 'test', chapterPoints: 17494 };
+  state.currentVaultData = vaultSnapshot;
+  const displayItems = buildMockDisplayItems(2, 100, 50);
+  const proj = calculateProjections(displayItems, '2026-11-23', 3000, 12, {
+    trackTickets: 210,
+    loginTickets: 18,
+    chapterPoints: 17494
+  });
+
+  assert.strictEqual(proj.totalPointsEarned, 17494);
+  assert.strictEqual(proj.currentTrackProgress.level, 35);
+  assert.ok(proj.scenarios.planned.week9.projectedPoints >= 17494);
+  assert.ok(proj.scenarios.planned.week12.projectedPoints >= proj.scenarios.planned.week9.projectedPoints);
+  assert.strictEqual(vaultSnapshot.chapterPoints, 17494, 'Vault data must remain untouched');
+  assert.strictEqual(Object.keys(vaultSnapshot).length, 2, 'No extra keys mutated onto vault object');
+
+  const mockContainer = { innerHTML: '' };
+  globalThis.document = {
+    getElementById: (id) => id === 'weeklyProjectionsContainer' ? mockContainer : null,
+    body: { classList: { contains: () => false } }
+  };
+  renderProjectionsView(proj);
+
+  assert.ok(mockContainer.innerHTML.includes('proj-card-pts'), 'Must render .proj-card-pts');
+  assert.ok(mockContainer.innerHTML.includes('proj-track-lvl-badge'), 'Must render .proj-track-lvl-badge');
+  assert.ok(mockContainer.innerHTML.includes('planner-summary-pts'), 'Must render .planner-summary-pts');
+  assert.ok(mockContainer.innerHTML.includes('<th class="roadmap-th">Track Pts</th>'), 'Must render Track Pts roadmap column');
+  assert.ok(mockContainer.innerHTML.includes('roadmap-pts-cell'), 'Must render roadmap Track Pts cells');
+
+  console.log('  ✓ Replaceable track config & milestone progress verified');
+  console.log('  ✓ Zero vault/data mutation verified');
+  console.log('  ✓ Projections UI Track Points & Level badges verified');
+  console.log('✅ TEST 22 PASSED: Replaceable Track Level & Projection UI verified.\n');
+}
+
+console.log('🎉 ALL 22 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');

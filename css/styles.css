@@ -4403,6 +4403,35 @@ body.dark-mode .boosts-login-sep {
   font-size: 22px;
 }
 
+.proj-card-pts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #92400E;
+  background: rgba(254, 243, 199, 0.7);
+  border: 1px solid #FCD34D;
+  border-radius: 8px;
+  padding: 4px 9px;
+}
+
+.proj-card-pts strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+}
+
+.proj-track-lvl-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 900;
+  background: #F59E0B;
+  color: #FFFFFF;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
 .proj-card-gap {
   display: flex;
   align-items: center;
@@ -4627,6 +4656,23 @@ body.dark-mode .boosts-login-sep {
   color: #78350F;
 }
 
+.roadmap-pts-cell {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #92400E;
+}
+
+.roadmap-pts-add {
+  font-weight: 900;
+  color: #B45309;
+  margin-right: 4px;
+}
+
+.roadmap-pts-cumul {
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
 .roadmap-milestone {
   font-size: 9.5px;
   font-weight: 900;
@@ -4698,6 +4744,25 @@ body.dark-mode .proj-milestone-title {
 
 body.dark-mode .proj-card-tix {
   color: #F8FAFC !important;
+}
+
+body.dark-mode .proj-card-pts {
+  background: rgba(180, 83, 9, 0.22) !important;
+  border-color: #B45309 !important;
+  color: #FDE68A !important;
+}
+
+body.dark-mode .proj-track-lvl-badge {
+  background: #D97706 !important;
+  color: #FFFBEB !important;
+}
+
+body.dark-mode .roadmap-pts-cell {
+  color: #FDE68A !important;
+}
+
+body.dark-mode .roadmap-pts-add {
+  color: #FBBF24 !important;
 }
 
 body.dark-mode .proj-card-meta {
@@ -5918,6 +5983,23 @@ body.dark-mode .planner-direct-unit {
   gap: 4px;
 }
 
+.planner-summary-pts {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #92400E;
+  background: #FEF3C7;
+  border: 1px solid #F59E0B;
+  border-radius: 6px;
+  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.planner-summary-pts strong {
+  font-family: 'JetBrains Mono', monospace;
+}
+
 body.dark-mode .roadmap-login-badge {
   color: #86EFAC !important;
   background: rgba(22, 163, 74, 0.25) !important;
@@ -5940,6 +6022,12 @@ body.dark-mode .planner-summary-track-bonus {
   color: #FDE68A !important;
   background: rgba(180, 83, 9, 0.25) !important;
   border-color: #B45309 !important;
+}
+
+body.dark-mode .planner-summary-pts {
+  color: #FDE68A !important;
+  background: rgba(180, 83, 9, 0.25) !important;
+  border-color: #D97706 !important;
 }
 
 /* ========================================================

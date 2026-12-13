@@ -8,6 +8,24 @@
 import { renderItemIcon, renderChapterTicketIcon, renderAnimalIcon } from './item-icons.js';
 import { getNpcIconHtml } from './npc-icons.js';
 import { getActiveVipBonus, getActiveBoostCount, state, isAnimalBounty } from './state.js';
+import { getActiveChapterTrackConfig, getTrackProgressFromPoints } from './chapter-tracks.js';
+
+/** Chapter Track Points conversion rates per ticket */
+export const TRACK_POINTS_RATES = {
+  delivery: 5,
+  bounty: 5, // Includes regular, animal, and +100 board bonus (500 pts)
+  chore: 3,
+  login: 0,
+  track: 0
+};
+
+export function calculatePointsFromTickets({ delivTix = 0, bountiesTix = 0, choresTix = 0 } = {}) {
+  return Math.round(
+    (Number(delivTix) || 0) * TRACK_POINTS_RATES.delivery +
+    (Number(bountiesTix) || 0) * TRACK_POINTS_RATES.bounty +
+    (Number(choresTix) || 0) * TRACK_POINTS_RATES.chore
+  );
+}
 
 /** Chapter constants — must match render.js */
 const TOTAL_CHAPTER_WEEKS = 12;
@@ -541,11 +559,20 @@ export function calculateWeekNpcPlan(weekNum, template, overrides, vipBonus = 0,
   // Total weekly routine strictly excludes one-time track tickets because track tickets do NOT repeat weekly
   const totalWeeklyTix = delivTix + bountiesTix + choresTix + loginsTix;
 
+  const delivPts = delivTix * TRACK_POINTS_RATES.delivery;
+  const bountiesPts = bountiesTix * TRACK_POINTS_RATES.bounty;
+  const choresPts = choresTix * TRACK_POINTS_RATES.chore;
+  const totalWeeklyPts = delivPts + bountiesPts + choresPts;
+
   return {
     weekNum,
     isOverride: isWeekOverride,
     delivTix,
     doubleBonusTix,
+    delivPts,
+    bountiesPts,
+    choresPts,
+    totalWeeklyPts,
     bountiesBreakdown: {
       regularEnabled: bConf.regularEnabled !== false,
       regularTix: regularBountiesTix,
@@ -592,6 +619,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
   let actualTrackTix = externalActuals ? externalActuals.trackTickets : undefined;
   let actualLoginTix = externalActuals ? externalActuals.loginTickets : undefined;
+  let actualChapterPoints = externalActuals ? externalActuals.chapterPoints : undefined;
 
   if (actualTrackTix === undefined && typeof document !== 'undefined') {
     const el = document.getElementById('trackTicketsInput');
@@ -601,8 +629,21 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     const el = document.getElementById('dailyLoginCount');
     actualLoginTix = parseInt(el?.value, 10) || 0;
   }
+  if (actualChapterPoints === undefined) {
+    actualChapterPoints = state.globalData?.chapterPoints ?? state.currentVaultData?.chapterPoints ?? 0;
+  }
   actualTrackTix = Math.max(0, parseInt(actualTrackTix, 10) || 0);
   actualLoginTix = Math.max(0, parseInt(actualLoginTix, 10) || 0);
+  actualChapterPoints = Math.max(0, Math.round(Number(actualChapterPoints) || 0));
+
+  function getItemTrackedPoints(item) {
+    if (!item) return 0;
+    return calculatePointsFromTickets({
+      delivTix: item.delivTix || 0,
+      bountiesTix: (item.bountyTix || 0) + (item.animalBountyTix || 0),
+      choresTix: item.choreTix || 0
+    });
+  }
 
   const currentIndex = displayItems.findIndex(d => d.isCurrent);
   const nowMs = Date.now();
@@ -610,6 +651,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
   let elapsedWeeks = 0;
   let taskEarned = 0;
+  let trackedPointsEarned = 0;
   let daysPassedInWeek = 0;
 
   const W2_START_MS = new Date('2026-11-16T00:00:00.000Z').getTime();
@@ -620,6 +662,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     elapsedWeeks = 0;
     daysPassedInWeek = 0;
     taskEarned = displayItems.reduce((s, d) => s + (d.tickets || 0), 0);
+    trackedPointsEarned = displayItems.reduce((s, d) => s + getItemTrackedPoints(d), 0);
   } else if (currentIndex !== -1) {
     const isW1 = (currentIndex === 0);
     const daysInThisWeek = isW1 ? 8 : 7;
@@ -628,14 +671,20 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     daysPassedInWeek = Math.max(0.2, Math.min(daysInThisWeek, (nowMs - weekStartMs) / (24 * 60 * 60 * 1000)));
     elapsedWeeks = currentIndex + (daysPassedInWeek / daysInThisWeek);
     taskEarned = displayItems.slice(0, currentIndex + 1).reduce((s, d) => s + (d.tickets || 0), 0);
+    trackedPointsEarned = displayItems.slice(0, currentIndex + 1).reduce((s, d) => s + getItemTrackedPoints(d), 0);
   } else {
     const diffAfterW1 = Math.max(0, (nowMs - W2_START_MS) / (24 * 60 * 60 * 1000));
     elapsedWeeks = Math.min(TOTAL_CHAPTER_WEEKS, 1 + (diffAfterW1 / 7));
     taskEarned = displayItems.reduce((s, d) => s + (d.tickets || 0), 0);
+    trackedPointsEarned = displayItems.reduce((s, d) => s + getItemTrackedPoints(d), 0);
   }
 
   // Total tickets earned so far strictly includes task tickets + actual login tickets + actual track tickets
   const totalEarned = taskEarned + actualLoginTix + actualTrackTix;
+  // Baseline points start from live synced chapterPoints when available, else derived tracked points
+  const totalPointsEarned = actualChapterPoints > 0 ? actualChapterPoints : trackedPointsEarned;
+  const activeTrackConfig = getActiveChapterTrackConfig();
+  const currentTrackProgress = getTrackProgressFromPoints(totalPointsEarned);
 
   const activeWeekNum = isPreSeason ? 0 : (currentIndex !== -1 ? (currentIndex + 1) : Math.min(TOTAL_CHAPTER_WEEKS, Math.floor(elapsedWeeks) + 1));
   const weeksRemaining12 = Math.max(0, TOTAL_CHAPTER_WEEKS - elapsedWeeks);
@@ -650,6 +699,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
   const templatePlan = calculateWeekNpcPlan('template', template, overrides, vipBonus, boostCount);
   const pPlanned = templatePlan.totalWeeklyTix;
+  const pPlannedPts = templatePlan.totalWeeklyPts;
 
   // Track tickets planned in Chores section (one-time chapter milestone)
   const isTrackEnabled = templatePlan.choresBreakdown.trackEnabled !== false;
@@ -658,9 +708,16 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
   const pendingTrackTix = Math.max(0, effectiveTotalTrack - actualTrackTix);
 
   const pCurrent = elapsedWeeks > 0 && totalEarned > 0 ? totalEarned / elapsedWeeks : 0;
+  const pCurrentPts = elapsedWeeks > 0 && totalPointsEarned > 0 ? totalPointsEarned / elapsedWeeks : 0;
   const safeTargetWeeks = Math.max(1, Math.min(12, parseInt(targetWeeks, 10) || 12));
   const pTarget = targetGoal > 0 && safeTargetWeeks > 0 ? targetGoal / safeTargetWeeks : 0;
   const pCustom = _customPace > 0 ? _customPace : (pPlanned > 0 ? pPlanned : pCurrent);
+
+  const plannedPtsPerTix = pPlanned > 0
+    ? (pPlannedPts / pPlanned)
+    : (totalEarned > 0 ? (totalPointsEarned / totalEarned) : 0);
+  const pTargetPts = pTarget * plannedPtsPerTix;
+  const pCustomPts = pCustom * plannedPtsPerTix;
 
   if (_customPace === 0 && pPlanned > 0) {
     _customPace = Math.round(pPlanned);
@@ -668,29 +725,36 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
   const goalAtAuctionWeek = targetGoal > 0 ? Math.round((targetGoal * AUCTION_WEEK) / TOTAL_CHAPTER_WEEKS) : 0;
 
-  function buildMilestone(pace, milestoneWeek, milestoneDaysRemaining, milestoneGoal) {
-    const projected = Math.round(totalEarned + pace * Math.max(0, milestoneWeek - elapsedWeeks) + pendingTrackTix);
+  function buildMilestone(pace, pacePts, milestoneWeek, milestoneDaysRemaining, milestoneGoal) {
+    const remainingWeeks = Math.max(0, milestoneWeek - elapsedWeeks);
+    const projected = Math.round(totalEarned + pace * remainingWeeks + pendingTrackTix);
     const gapVsGoal = projected - milestoneGoal;
     const dailyRequired = milestoneDaysRemaining > 0.1
       ? Math.max(0, Math.ceil((milestoneGoal - totalEarned - pendingTrackTix) / milestoneDaysRemaining))
       : 0;
-    return { projected, gapVsGoal, dailyRequired };
+    const projectedPoints = Math.round(totalPointsEarned + pacePts * remainingWeeks);
+    const trackProgress = getTrackProgressFromPoints(projectedPoints);
+    return { projected, gapVsGoal, dailyRequired, projectedPoints, trackProgress };
   }
 
   function buildPlannedMilestone(milestoneWeek, milestoneGoal) {
     let projected = totalEarned + pendingTrackTix;
+    let projectedPoints = totalPointsEarned;
 
     if (activeWeekNum <= milestoneWeek) {
       const curPlan = calculateWeekNpcPlan(activeWeekNum, template, overrides, vipBonus, boostCount);
       const totalDaysInCurWeek = activeWeekNum === 1 ? 8 : 7;
       const remainingDaysInWeek = Math.max(0, totalDaysInCurWeek - daysPassedInWeek);
       const remainingCurWeekTix = Math.round((curPlan.totalWeeklyTix / totalDaysInCurWeek) * remainingDaysInWeek);
+      const remainingCurWeekPts = Math.round((curPlan.totalWeeklyPts / totalDaysInCurWeek) * remainingDaysInWeek);
       projected += remainingCurWeekTix;
+      projectedPoints += remainingCurWeekPts;
     }
 
     for (let w = activeWeekNum + 1; w <= milestoneWeek; w++) {
       const wkPlan = calculateWeekNpcPlan(w, template, overrides, vipBonus, boostCount);
       projected += wkPlan.totalWeeklyTix;
+      projectedPoints += wkPlan.totalWeeklyPts;
     }
 
     const milestoneEndMs = milestoneWeek === AUCTION_WEEK ? AUCTION_END_MS : SEASON_END_MS;
@@ -699,18 +763,20 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     const dailyRequired = daysRemaining > 0.1
       ? Math.max(0, Math.ceil((milestoneGoal - totalEarned - pendingTrackTix) / daysRemaining))
       : 0;
+    const trackProgress = getTrackProgressFromPoints(projectedPoints);
 
-    return { projected, gapVsGoal, dailyRequired };
+    return { projected, gapVsGoal, dailyRequired, projectedPoints, trackProgress };
   }
 
   const plannedAuctionMilestone = buildPlannedMilestone(AUCTION_WEEK, goalAtAuctionWeek);
-  const currentAuctionMilestone = buildMilestone(pCurrent, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
-  const targetAuctionMilestone = buildMilestone(pTarget, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
-  const customAuctionMilestone = buildMilestone(pCustom, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
+  const currentAuctionMilestone = buildMilestone(pCurrent, pCurrentPts, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
+  const targetAuctionMilestone = buildMilestone(pTarget, pTargetPts, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
+  const customAuctionMilestone = buildMilestone(pCustom, pCustomPts, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
 
   const scenarios = {
     planned: {
       pace: pPlanned,
+      pacePts: pPlannedPts,
       auctionWeek: plannedAuctionMilestone,
       week9: plannedAuctionMilestone,
       week8: plannedAuctionMilestone,
@@ -718,28 +784,32 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     },
     current: {
       pace: pCurrent,
+      pacePts: pCurrentPts,
       auctionWeek: currentAuctionMilestone,
       week9: currentAuctionMilestone,
       week8: currentAuctionMilestone,
-      week12: buildMilestone(pCurrent, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal)
+      week12: buildMilestone(pCurrent, pCurrentPts, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal)
     },
     target: {
       pace: pTarget,
+      pacePts: pTargetPts,
       auctionWeek: targetAuctionMilestone,
       week9: targetAuctionMilestone,
       week8: targetAuctionMilestone,
-      week12: buildMilestone(pTarget, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal)
+      week12: buildMilestone(pTarget, pTargetPts, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal)
     },
     custom: {
       pace: pCustom,
+      pacePts: pCustomPts,
       auctionWeek: customAuctionMilestone,
       week9: customAuctionMilestone,
       week8: customAuctionMilestone,
-      week12: buildMilestone(pCustom, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal)
+      week12: buildMilestone(pCustom, pCustomPts, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal)
     }
   };
 
   const activePace = scenarios[_activeScenario]?.pace ?? pPlanned;
+  const activePacePts = scenarios[_activeScenario]?.pacePts ?? pPlannedPts;
 
   function estimateGoalDate(pace) {
     const effectiveEarned = totalEarned + pendingTrackTix;
@@ -774,9 +844,10 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     return result;
   }
 
-  function buildRoadmap(pace, isPlannedMode) {
+  function buildRoadmap(pace, pacePts, isPlannedMode) {
     const loginDist = distributeActualLogins(actualLoginTix, currentIndex, TOTAL_CHAPTER_WEEKS);
     let cumulative = 0;
+    let cumulativePts = 0;
 
     return Array.from({ length: TOTAL_CHAPTER_WEEKS }, (_, i) => {
       const weekNum = i + 1;
@@ -789,10 +860,16 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
         const weekLogins = loginDist[i] || 0;
         const weekVal = actualTasks + weekLogins;
         cumulative += weekVal;
+        const pts = getItemTrackedPoints(item);
+        cumulativePts += pts;
+        const trackLvl = getTrackProgressFromPoints(cumulativePts).level;
         return {
           weekNum,
           value: weekVal,
           cumulative,
+          pts,
+          cumulativePts,
+          trackLvl,
           type: 'actual',
           taskTix: actualTasks,
           loginTix: weekLogins,
@@ -805,10 +882,18 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
         const trackBonus = effectiveTotalTrack;
         const weekVal = actualTasks + weekLogins + trackBonus;
         cumulative += weekVal;
+        const pts = getItemTrackedPoints(item);
+        const trackedCumulPts = cumulativePts + pts;
+        cumulativePts = actualChapterPoints > 0 ? actualChapterPoints : trackedCumulPts;
+        const trackLvl = getTrackProgressFromPoints(cumulativePts).level;
         return {
           weekNum,
           value: weekVal,
           cumulative,
+          pts,
+          cumulativePts,
+          trackLvl,
+          inGameSyncPts: actualChapterPoints > 0 ? actualChapterPoints : null,
           type: 'current',
           taskTix: actualTasks,
           loginTix: weekLogins,
@@ -829,10 +914,16 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
         const stackedBonus = (weekNum === 1 && isPlannedMode) ? (weekPlan?.stackedTix || 0) : 0;
         const weekVal = weekTix + trackBonus;
         cumulative += weekVal;
+        const pts = isPlannedMode ? weekPlan.totalWeeklyPts : Math.round(pacePts);
+        cumulativePts += pts;
+        const trackLvl = getTrackProgressFromPoints(cumulativePts).level;
         return {
           weekNum,
           value: weekVal,
           cumulative,
+          pts,
+          cumulativePts,
+          trackLvl,
           type: 'projected',
           taskTix: weekTix - loginTix,
           loginTix,
@@ -850,6 +941,11 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     taskEarned,
     actualLoginTix,
     actualTrackTix,
+    actualChapterPoints,
+    trackedPointsEarned,
+    totalPointsEarned,
+    currentTrackProgress,
+    activeTrackConfig,
     effectiveTotalTrack,
     pendingTrackTix,
     elapsedWeeks,
@@ -861,9 +957,10 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     scenarios,
     activeScenario: _activeScenario,
     activePace,
+    activePacePts,
     customPace: _customPace,
     goalDate: estimateGoalDate(activePace),
-    roadmap: buildRoadmap(activePace, isPlannedMode),
+    roadmap: buildRoadmap(activePace, activePacePts, isPlannedMode),
     planner: {
       template,
       overrides,
@@ -1290,7 +1387,24 @@ export function renderProjectionsView(proj) {
   const wAuction = active.auctionWeek || active.week9 || active.week8;
   const w12 = active.week12;
   const pace = active.pace;
+  const pacePts = active.pacePts || 0;
   const dailyPace = pace > 0 ? Math.round(pace / 7) : 0;
+  const trackName = escapeAttr(proj.activeTrackConfig?.name || 'Chapter');
+
+  function renderTrackPtsPreview(milestone, dark) {
+    const pts = Math.round(milestone?.projectedPoints || 0);
+    const prog = milestone?.trackProgress;
+    const lvlStr = prog
+      ? `Lvl ${prog.level}/${prog.maxLevel}`
+      : '';
+    const titleStr = prog
+      ? `${prog.chapterName} Track: ${pts.toLocaleString()} / ${prog.maxPoints.toLocaleString()} max pts${prog.nextLevelPoints ? ` (Next Lvl at ${prog.nextLevelPoints.toLocaleString()} pts)` : ' (Max Level Reached)'}`
+      : 'Projected Chapter Track Points';
+    return `<div class="proj-card-pts${dark ? ' dark' : ''}" title="${titleStr}">
+      <span class="proj-card-pts-val">⭐ <strong>${pts.toLocaleString()}</strong> Track Pts</span>
+      ${lvlStr ? `<span class="proj-track-lvl-badge${dark ? ' dark' : ''}">${lvlStr}</span>` : ''}
+    </div>`;
+  }
 
   function scenarioBtn(mode, label, paceVal) {
     const isActive = proj.activeScenario === mode;
@@ -1342,7 +1456,9 @@ export function renderProjectionsView(proj) {
     const stackedBadgeHtml = row.stackedBonus > 0
       ? `<span class="roadmap-stacked-badge" title="Includes +${row.stackedBonus} tickets from Monday Stacked Deliveries (Sunday Rollover)">+${row.stackedBonus}📦</span>`
       : '';
-    const rowTitle = `Week ${row.weekNum}: Tasks: ${row.taskTix} | Logins: ${row.loginTix}${row.trackBonus > 0 ? ` | Track: ${row.trackBonus}` : ''}${row.stackedBonus > 0 ? ` | Stacked: ${row.stackedBonus}` : ''}`;
+    const rowTitle = `Week ${row.weekNum}: Tasks: ${row.taskTix} | Logins: ${row.loginTix}${row.trackBonus > 0 ? ` | Track: ${row.trackBonus}` : ''}${row.stackedBonus > 0 ? ` | Stacked: ${row.stackedBonus}` : ''} | Track Pts: +${(row.pts || 0).toLocaleString()}`;
+    const maxLvl = proj.activeTrackConfig?.milestones?.length || 60;
+    const ptsTitle = `Weekly Track Points: +${(row.pts || 0).toLocaleString()} | Total: ${(row.cumulativePts || 0).toLocaleString()} pts (Lvl ${row.trackLvl || 0}/${maxLvl})${row.inGameSyncPts ? ` | Synced from SFL: ${row.inGameSyncPts.toLocaleString()} pts` : ''}`;
     const dateRangeStr = getWeekDateRange(row.weekNum);
     const dateRangeHtml = dateRangeStr ? `<span class="roadmap-date-sub" style="font-size:10px; font-weight:700; opacity:0.75; margin-left:auto;">${dateRangeStr}</span>` : '';
     return `<tr class="${isAuction || isFinale ? 'roadmap-highlight-row' : ''}${isDark ? ' dark' : ''}">
@@ -1355,6 +1471,10 @@ export function renderProjectionsView(proj) {
         ${stackedBadgeHtml}
       </td>
       <td class="roadmap-cell roadmap-cumul-cell">${row.cumulative.toLocaleString()} total</td>
+      <td class="roadmap-cell roadmap-pts-cell" title="${ptsTitle}">
+        <span class="roadmap-pts-add">+${(row.pts || 0).toLocaleString()}</span>
+        <span class="roadmap-pts-cumul">${(row.cumulativePts || 0).toLocaleString()} • Lvl ${row.trackLvl || 0}</span>
+      </td>
     </tr>`;
   }).join('');
 
@@ -1646,7 +1766,7 @@ export function renderProjectionsView(proj) {
           <span class="planner-sub-tix bonus-glow">${ticketIconHtml} <strong>+${cData.trackTix}</strong> Tix</span>
         </div>
         <div class="planner-sub-body">
-          <span class="planner-sub-desc">Total tickets earned from Cave Dwellers milestone track. <strong>Awarded once across the season (does not repeat weekly):</strong></span>
+          <span class="planner-sub-desc">Total tickets earned from ${trackName} milestone track. <strong>Awarded once across the season (does not repeat weekly):</strong></span>
           <div class="planner-direct-input-wrap${isDark ? ' dark' : ''}">
             <input
               id="trackTixInput"
@@ -1684,9 +1804,10 @@ export function renderProjectionsView(proj) {
           <span class="proj-milestone-title">WEEK 9 (JAN 04 – JAN 10) — AUCTION WEEK</span>
         </div>
         <div class="proj-card-tix">${ticketIconHtml} <strong>${wAuction.projected.toLocaleString()}</strong> Tickets</div>
+        ${renderTrackPtsPreview(wAuction, isDark)}
         <div class="proj-card-gap">${gapBadge(wAuction.gapVsGoal, isDark)}</div>
         <div class="proj-card-meta">
-          Pace: ${Math.round(pace).toLocaleString()} Tix/Wk (~${dailyPace}/day)
+          Pace: ${Math.round(pace).toLocaleString()} Tix/Wk (~${dailyPace}/day • ${Math.round(pacePts).toLocaleString()} Pts/Wk)
         </div>
         ${wAuction.dailyRequired > 0 ? `<div class="proj-card-daily">Need <strong>${wAuction.dailyRequired}</strong> ${ticketIconHtml}/day to hit goal</div>` : ''}
       </div>
@@ -1697,9 +1818,10 @@ export function renderProjectionsView(proj) {
           <span class="proj-milestone-title">WEEK 12 (JAN 25 – FEB 01) — SEASON FINALE</span>
         </div>
         <div class="proj-card-tix">${ticketIconHtml} <strong>${w12.projected.toLocaleString()}</strong> Tickets</div>
+        ${renderTrackPtsPreview(w12, isDark)}
         <div class="proj-card-gap">${gapBadge(w12.gapVsGoal, isDark)}</div>
         <div class="proj-card-meta">
-          Goal: ${proj.targetGoal.toLocaleString()} ${ticketIconHtml} | Earned: ${proj.totalEarned.toLocaleString()} ${ticketIconHtml}
+          Goal: ${proj.targetGoal.toLocaleString()} ${ticketIconHtml} | Earned: ${proj.totalEarned.toLocaleString()} ${ticketIconHtml} (${proj.totalPointsEarned.toLocaleString()} Pts • Lvl ${proj.currentTrackProgress?.level || 0})
         </div>
         ${w12.dailyRequired > 0 ? `<div class="proj-card-daily">Need <strong>${w12.dailyRequired}</strong> ${ticketIconHtml}/day to finish goal</div>` : ''}
       </div>
@@ -1754,15 +1876,15 @@ export function renderProjectionsView(proj) {
         <button
           class="planner-nav-btn ${activeSection === 'deliveries' ? 'active' : ''}${isDark ? ' dark' : ''}"
           onclick="setPlannerSectionTab('deliveries')"
-        >🚚 Deliveries (${activePlan.delivTix} Tix)</button>
+        >🚚 Deliveries (${activePlan.delivTix} Tix • ${activePlan.delivPts.toLocaleString()} Pts)</button>
         <button
           class="planner-nav-btn ${activeSection === 'bounties' ? 'active' : ''}${isDark ? ' dark' : ''}"
           onclick="setPlannerSectionTab('bounties')"
-        >🎯 Bounties (${activePlan.bountiesTix} Tix)</button>
+        >🎯 Bounties (${activePlan.bountiesTix} Tix • ${activePlan.bountiesPts.toLocaleString()} Pts)</button>
         <button
           class="planner-nav-btn ${activeSection === 'chores' ? 'active' : ''}${isDark ? ' dark' : ''}"
           onclick="setPlannerSectionTab('chores')"
-        >🧹 Chores, Logins & Track (${activePlan.choresTix + activePlan.loginsTix} Tix/Wk${activePlan.trackTix > 0 ? ` +${activePlan.trackTix} 🎟️` : ''})</button>
+        >🧹 Chores, Logins & Track (${activePlan.choresTix + activePlan.loginsTix} Tix/Wk • ${activePlan.choresPts.toLocaleString()} Pts${activePlan.trackTix > 0 ? ` +${activePlan.trackTix} 🎟️` : ''})</button>
       </div>
 
       <div class="planner-tab-content">
@@ -1785,6 +1907,9 @@ export function renderProjectionsView(proj) {
         <div class="planner-summary-total">
           Planned Routine: <strong>${activePlan.totalWeeklyTix}</strong> ${ticketIconHtml} / Week
         </div>
+        <div class="planner-summary-pts${isDark ? ' dark' : ''}" title="Deliveries & Bounties = 5 pts/tix | Chores = 3 pts/tix | Logins & Track = 0 pts">
+          ⭐ <strong>${activePlan.totalWeeklyPts.toLocaleString()}</strong> Pts/Wk
+        </div>
         ${activePlan.trackTix > 0 ? `
           <div class="planner-summary-track-bonus" title="One-time Chapter Track milestone reward added once to season totals">
             (+<strong>${activePlan.trackTix}</strong> 🎟️ One-Time Track)
@@ -1803,6 +1928,7 @@ export function renderProjectionsView(proj) {
               <th class="roadmap-th">Type</th>
               <th class="roadmap-th">Tickets</th>
               <th class="roadmap-th">Cumulative</th>
+              <th class="roadmap-th">Track Pts</th>
             </tr>
           </thead>
           <tbody>${roadmapRows}</tbody>

@@ -664,28 +664,82 @@ export const CAVE_DWELLERS_CHAPTER_TRACKS = {
   ],
 };
 
-export function calculateTrackTickets(points, isVip = false, chapter = 'Cave Dwellers') {
+export const ACTIVE_CHAPTER_NAME = 'Cave Dwellers';
+
+/**
+ * Replaceable chapter track registry:
+ * To switch chapters in future seasons, add the new track definition here
+ * and update ACTIVE_CHAPTER_NAME above.
+ */
+export const CHAPTER_TRACK_REGISTRY = {
+  'Ascension Age': {
+    name: 'Ascension Age',
+    ticketKey: 'Shiny Feather',
+    fallbackTicketKeys: [],
+    milestones: ASCENSION_AGE_CHAPTER_TRACKS.milestones,
+  },
+  'Cave Dwellers': {
+    name: 'Cave Dwellers',
+    ticketKey: 'Duende Cap',
+    fallbackTicketKeys: ['Beetle Wing'],
+    milestones: CAVE_DWELLERS_CHAPTER_TRACKS.milestones,
+  },
+};
+
+export function getActiveChapterTrackConfig(chapter = ACTIVE_CHAPTER_NAME) {
+  return CHAPTER_TRACK_REGISTRY[chapter] || CHAPTER_TRACK_REGISTRY[ACTIVE_CHAPTER_NAME];
+}
+
+export function getTrackProgressFromPoints(points, chapter = ACTIVE_CHAPTER_NAME) {
+  const config = getActiveChapterTrackConfig(chapter);
+  const milestones = config?.milestones || [];
+  const p = Math.max(0, Number(points) || 0);
+
+  let level = 0;
+  let nextLevelPoints = milestones[0]?.points ?? null;
+  for (let i = 0; i < milestones.length; i++) {
+    if (milestones[i].points <= p) {
+      level = i + 1;
+      nextLevelPoints = milestones[i + 1]?.points ?? null;
+    } else {
+      break;
+    }
+  }
+
+  return {
+    chapterName: config.name,
+    points: p,
+    level,
+    maxLevel: milestones.length,
+    maxPoints: milestones[milestones.length - 1]?.points || 0,
+    nextLevelPoints,
+  };
+}
+
+function getTierTickets(tierObj, ticketKeys) {
+  if (!tierObj?.items) return 0;
+  for (const key of ticketKeys) {
+    if (tierObj.items[key] !== undefined) {
+      return Number(tierObj.items[key]) || 0;
+    }
+  }
+  return 0;
+}
+
+export function calculateTrackTickets(points, isVip = false, chapter = ACTIVE_CHAPTER_NAME) {
   const p = Number(points) || 0;
   if (p <= 0) return 0;
 
-  const track = (chapter === 'Ascension Age')
-    ? ASCENSION_AGE_CHAPTER_TRACKS
-    : CAVE_DWELLERS_CHAPTER_TRACKS;
-
-  const ticketKey = (chapter === 'Ascension Age') ? 'Shiny Feather' : 'Duende Cap';
+  const config = getActiveChapterTrackConfig(chapter);
+  const ticketKeys = [config.ticketKey, ...(config.fallbackTicketKeys || [])];
 
   let totalTickets = 0;
-  for (const m of track.milestones) {
+  for (const m of config.milestones) {
     if (m.points > p) break;
 
-    // Free tier tickets
-    if (m.free?.items?.[ticketKey] || (ticketKey === 'Duende Cap' && m.free?.items?.['Beetle Wing'])) {
-      totalTickets += Number(m.free.items[ticketKey] || m.free.items['Beetle Wing']) || 0;
-    }
-
-    // Premium tier tickets (only if VIP is active)
-    if (isVip && (m.premium?.items?.[ticketKey] || (ticketKey === 'Duende Cap' && m.premium?.items?.['Beetle Wing']))) {
-      totalTickets += Number(m.premium.items[ticketKey] || m.premium.items['Beetle Wing']) || 0;
+    totalTickets += getTierTickets(m.free, ticketKeys);
+    if (isVip) {
+      totalTickets += getTierTickets(m.premium, ticketKeys);
     }
   }
 

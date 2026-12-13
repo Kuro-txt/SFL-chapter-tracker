@@ -558,12 +558,13 @@ export function recalculateAll() {
 
   const chartData = renderWeeklyChart(weeklyStats, currentWeekMonday, targetPerWeek);
   if (chartData) {
+    const chapterPoints = state.globalData?.chapterPoints || state.currentVaultData?.chapterPoints || 0;
     const projData = calculateProjections(
       chartData.displayItems,
       chartData.currentMondayKey,
       targetGoal,
       targetWeeks,
-      { trackTickets, loginTickets: totalLoginTickets }
+      { trackTickets, loginTickets: totalLoginTickets, chapterPoints }
     );
     renderProjectionsView(projData);
     switchChartTab(_activeChartTab);
