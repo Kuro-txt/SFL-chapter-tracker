@@ -90,7 +90,10 @@ import {
   togglePlannerLogin,
   togglePlannerTrack,
   setPlannerTrackTix,
-  togglePlannerStackedDeliveries
+  togglePlannerStackedDeliveries,
+  openProjectionsModal,
+  closeProjectionsModal,
+  toggleProjectionsModal
 } from './projections.js';
 import { state, checkAndAutoClaimDailyLogin, handleDailyLoginToggle, recomputeCoinCosts } from './state.js';
 import { calculateTrackTickets } from './chapter-tracks.js';
@@ -229,6 +232,9 @@ window.togglePlannerLogin = togglePlannerLogin;
 window.togglePlannerTrack = togglePlannerTrack;
 window.setPlannerTrackTix = setPlannerTrackTix;
 window.togglePlannerStackedDeliveries = togglePlannerStackedDeliveries;
+window.openProjectionsModal = openProjectionsModal;
+window.closeProjectionsModal = closeProjectionsModal;
+window.toggleProjectionsModal = toggleProjectionsModal;
 window.showChartTooltip = showChartTooltip;
 window.moveChartTooltip = moveChartTooltip;
 window.hideChartTooltip = hideChartTooltip;

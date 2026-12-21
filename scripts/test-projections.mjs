@@ -18,7 +18,10 @@ import {
   setPlannerSectionTab,
   setPlannerOverrideWeek,
   TRACK_POINTS_RATES,
-  calculatePointsFromTickets
+  calculatePointsFromTickets,
+  openProjectionsModal,
+  closeProjectionsModal,
+  toggleProjectionsModal
 } from '../js/projections.js';
 import {
   ACTIVE_CHAPTER_NAME,
@@ -1000,4 +1003,42 @@ console.log('Test 23: Verifying Week 9 Auction Week keeps Deliveries/Logins and 
   console.log('✅ TEST 23 PASSED: Week 9 Auction Week Bounties & Chores 0-ticket rule verified.\n');
 }
 
-console.log('🎉 ALL 23 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');
+// ---------------------------------------------------------------------------
+// Test 24: Projections Pop-Up Modal Open / Close / Toggle
+// ---------------------------------------------------------------------------
+console.log('Test 24: Verifying Ticket Projections pop-up modal open, close & toggle...');
+{
+  const modalClasses = new Set();
+  const mockModal = {
+    classList: {
+      add: (c) => modalClasses.add(c),
+      remove: (c) => modalClasses.delete(c),
+      contains: (c) => modalClasses.has(c)
+    }
+  };
+  const mockContainer = { innerHTML: '' };
+  globalThis.document = {
+    getElementById: (id) => {
+      if (id === 'projectionsModal') return mockModal;
+      if (id === 'weeklyProjectionsContainer') return mockContainer;
+      return null;
+    },
+    body: { classList: { contains: () => false } }
+  };
+
+  openProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), true, 'openProjectionsModal must add .show');
+  assert.ok(mockContainer.innerHTML.includes('projection-cards-grid'), 'openProjectionsModal must render projection cards');
+
+  closeProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), false, 'closeProjectionsModal must remove .show');
+
+  toggleProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), true, 'toggleProjectionsModal must open closed modal');
+  toggleProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), false, 'toggleProjectionsModal must close open modal');
+
+  console.log('✅ TEST 24 PASSED: Ticket Projections pop-up modal open, close & toggle verified.\n');
+}
+
+console.log('🎉 ALL 24 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');

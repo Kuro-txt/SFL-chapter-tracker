@@ -20,9 +20,10 @@ import { calculateProjections, renderProjectionsView } from './projections.js';
 let _activeChartTab = 'progression';
 
 /**
- * Switch between the Weekly Progression chart and the Ticket Projections view.
+ * Switch the main chart panel view, redirecting popup views ('projections', 'leaderboard')
+ * to their dedicated top-level modals so the bottom chart stays on Weekly Progression.
  * Bound to window.switchChartTab in app.js.
- * @param {'progression'|'projections'} tab
+ * @param {'progression'|'projections'|'leaderboard'} tab
  */
 export function switchChartTab(tab) {
   if (tab === 'leaderboard') {
@@ -31,18 +32,20 @@ export function switchChartTab(tab) {
     }
     return;
   }
-  _activeChartTab = tab;
+  if (tab === 'projections') {
+    if (typeof window !== 'undefined' && typeof window.openProjectionsModal === 'function') {
+      window.openProjectionsModal();
+    }
+    return;
+  }
+  _activeChartTab = 'progression';
   const chartEl = document.getElementById('weeklyChartContainer');
-  const projEl = document.getElementById('weeklyProjectionsContainer');
   const progBtn = document.getElementById('tabWeeklyProgression');
-  const projBtn = document.getElementById('tabWeeklyProjections');
   const legendEl = document.getElementById('chartHeaderRight');
 
-  if (chartEl) chartEl.style.display = tab === 'progression' ? '' : 'none';
-  if (projEl) projEl.style.display = tab === 'projections' ? '' : 'none';
-  if (progBtn) progBtn.classList.toggle('active', tab === 'progression');
-  if (projBtn) projBtn.classList.toggle('active', tab === 'projections');
-  if (legendEl) legendEl.style.display = tab === 'progression' ? '' : 'none';
+  if (chartEl) chartEl.style.display = '';
+  if (progBtn) progBtn.classList.add('active');
+  if (legendEl) legendEl.style.display = '';
 }
 
 export function recalculateAll() {

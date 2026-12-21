@@ -141,6 +141,7 @@ const targetedIds = [
   'categorySummaryModal', 'categorySummaryTitle', 'categorySummaryTotals',
   'categorySummaryBody', 'columnHistoryModal', 'columnHistoryTitle',
   'guideModal', 'itemsBurnedModal', 'btnViewGrid', 'btnViewCompact',
+  'projectionsBtn', 'projectionsModal', 'projectionsModalBody', 'weeklyProjectionsContainer',
   'statTotalTickets', 'statTotalCost', 'statTotalRatio',
   'saveCloudBtn', 'modalSaveCloudBtn'
 ];

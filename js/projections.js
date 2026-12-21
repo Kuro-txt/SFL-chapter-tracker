@@ -1952,3 +1952,40 @@ export function renderProjectionsView(proj) {
     </details>
   `;
 }
+
+export function openProjectionsModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('projectionsModal');
+  if (!modal) return;
+  if (typeof modal.addEventListener === 'function' && !modal.dataset?.backdropBound) {
+    if (modal.dataset) modal.dataset.backdropBound = '1';
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeProjectionsModal();
+    });
+  }
+  if (_lastProjectionInput) {
+    reRenderProjections();
+  } else {
+    const targetGoal = Math.max(0, parseInt(document.getElementById('targetGoalInput')?.value, 10) || 1000);
+    const targetWeeks = Math.max(1, Math.min(12, parseInt(document.getElementById('targetWeeksInput')?.value, 10) || 12));
+    renderProjectionsView(calculateProjections([], '', targetGoal, targetWeeks));
+  }
+  modal.classList.add('show');
+}
+
+export function closeProjectionsModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('projectionsModal');
+  if (modal) modal.classList.remove('show');
+}
+
+export function toggleProjectionsModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('projectionsModal');
+  if (!modal) return;
+  if (modal.classList.contains('show')) {
+    closeProjectionsModal();
+  } else {
+    openProjectionsModal();
+  }
+}
