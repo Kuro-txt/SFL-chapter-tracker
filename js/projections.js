@@ -1845,7 +1845,7 @@ export function renderProjectionsView(proj) {
     <div class="scenario-selector${isDark ? ' dark' : ''}">
       <span class="scenario-label">Forecast Scenario:</span>
       ${scenarioBtn('planned', '📋 Planned Routine', proj.scenarios.planned.pace)}
-      ${scenarioBtn('current', '🚀 Run-Rate', proj.scenarios.current.pace)}
+      ${scenarioBtn('current', '🚀 Current Pace', proj.scenarios.current.pace)}
       ${scenarioBtn('target', '🎯 Target Pace', proj.scenarios.target.pace)}
       <span class="scenario-custom-wrap">
         <button
