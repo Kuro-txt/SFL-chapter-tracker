@@ -18,7 +18,10 @@ import {
   setPlannerSectionTab,
   setPlannerOverrideWeek,
   TRACK_POINTS_RATES,
-  calculatePointsFromTickets
+  calculatePointsFromTickets,
+  openProjectionsModal,
+  closeProjectionsModal,
+  toggleProjectionsModal
 } from '../js/projections.js';
 import {
   ACTIVE_CHAPTER_NAME,
@@ -434,13 +437,13 @@ console.log('Test 13: Verifying direct ticket inputs & Week 9 Auction overrides.
   Object.keys(template.npcs).forEach(k => { template.npcs[k].enabled = false; });
   template.logins.enabled = false;
 
-  // Case A: Default values (Canonical 46 Bounties + 100 Board Bonus)
-  // Bounties: 462 (regular) + 112 (animals) + 100 (bonus) = 674 tix
+  // Case A: Default values (Canonical 43 Bounties + 100 Board Bonus)
+  // Bounties: 462 (regular) + 91 (animals) + 100 (bonus) = 653 tix
   // Chores: 7 tix
   const planDefault = calculateWeekNpcPlan('template', template, {}, 0, 0);
-  assert.strictEqual(planDefault.bountiesTix, 674);
+  assert.strictEqual(planDefault.bountiesTix, 653);
   assert.strictEqual(planDefault.choresTix, 7);
-  assert.strictEqual(planDefault.totalWeeklyTix, 681);
+  assert.strictEqual(planDefault.totalWeeklyTix, 660);
 
   // Case B: User enters custom amounts in template
   template.bounties.regularTix = 25;
@@ -515,6 +518,11 @@ console.log('Test 14: Verifying Week-by-Week Roadmap with Track Tickets and Dail
   assert.strictEqual(proj.actualLoginTix, 17);
   assert.strictEqual(proj.actualTrackTix, 100);
   assert.strictEqual(proj.totalEarned, 357, `Expected totalEarned 357, got ${proj.totalEarned}`);
+  const expectedCurrentPace = (240 + 17) / proj.elapsedWeeks;
+  assert.ok(
+    Math.abs(proj.scenarios.current.pace - expectedCurrentPace) < 0.01,
+    `Current Pace must exclude one-time track tickets: expected ${expectedCurrentPace}, got ${proj.scenarios.current.pace}`
+  );
 
   // Week-by-week roadmap verification
   const roadmap = proj.roadmap;
@@ -540,6 +548,9 @@ console.log('Test 14: Verifying Week-by-Week Roadmap with Track Tickets and Dail
   assert.strictEqual(roadmap[2].type, 'current');
   assert.strictEqual(roadmap[2].taskTix, 40);
   assert.strictEqual(roadmap[2].loginTix, 3);
+  assert.strictEqual(typeof roadmap[2].projectedRemainingTix, 'number');
+  assert.strictEqual(typeof roadmap[2].projectedRemainingPts, 'number');
+  assert.strictEqual(roadmap[2].projectedWeekTotal, roadmap[2].value + roadmap[2].projectedRemainingTix);
   assert.strictEqual(roadmap[2].trackBonus, 100);
   assert.strictEqual(roadmap[2].value, 143);
   assert.strictEqual(roadmap[2].cumulative, 357);
@@ -724,11 +735,12 @@ console.log('Test 19: Verifying Game-Like Bounty Board Categorization & Live Tic
   assert.strictEqual(categorizeBounty({ name: 'Cow #1' }), 'animals');
   assert.strictEqual(categorizeBounty({ name: 'Sheep' }), 'animals');
 
-  // 3. Test canonical cards calculation (27 regular bounties + 19 animal bounties = 46)
+  // 3. Test canonical cards calculation (27 regular bounties + 16 animal bounties = 43)
   const defaultCards = getActiveBountyCards();
-  assert.strictEqual(defaultCards.cards.length, 46, `Canonical roster must be exactly 46 cards, got ${defaultCards.cards.length}`);
+  assert.strictEqual(defaultCards.cards.length, 43, `Canonical roster must be exactly 43 cards, got ${defaultCards.cards.length}`);
   assert.strictEqual(defaultCards.regularCount, 27, 'Must have 27 regular bounties (5 flowers + 5 fish + 3 crustaceans + 3 obsidian + 3 giant fruits + 3 crops + 5 dolls)');
-  assert.strictEqual(defaultCards.animalCount, 19, 'Must have 19 animal bounties (8 chicken + 4 cow + 4 sheep + 3 pig)');
+  assert.strictEqual(defaultCards.animalCount, 16, 'Must have 16 animal bounties (8 chicken + 4 cow + 4 sheep)');
+  assert.ok(!defaultCards.cards.some(c => c.id.startsWith('b_pig_')), 'Must not include pig bounties');
   assert.strictEqual(defaultCards.cards.find(c => c.id === 'b_giant_apple').tickets, 17, 'Giant Apple must yield 17 tix');
   assert.strictEqual(defaultCards.cards.find(c => c.id === 'b_giant_banana').tickets, 33, 'Giant Banana must yield 33 tix');
   assert.strictEqual(defaultCards.cards.find(c => c.id === 'b_giant_orange').tickets, 10, 'Giant Orange must yield 10 tix');
@@ -749,9 +761,9 @@ console.log('Test 19: Verifying Game-Like Bounty Board Categorization & Live Tic
     ]
   };
   const liveCards = getActiveBountyCards();
-  assert.strictEqual(liveCards.cards.length, 46, 'Must maintain 46 canonical roster cards with live overrides');
+  assert.strictEqual(liveCards.cards.length, 43, 'Must maintain 43 canonical roster cards with live overrides');
   assert.strictEqual(liveCards.regularCount, 27, '27 regular bounties');
-  assert.strictEqual(liveCards.animalCount, 19, '19 animal bounties');
+  assert.strictEqual(liveCards.animalCount, 16, '16 animal bounties');
   assert.strictEqual(liveCards.cards.find(c => c.id === 'b_blue_daffodil').tickets, 12);
   assert.strictEqual(liveCards.cards.find(c => c.id === 'b_octopus').tickets, 25);
   assert.strictEqual(liveCards.cards.find(c => c.id === 'b_chicken_lvl3').tickets, 6);
@@ -788,7 +800,7 @@ console.log('Test 19: Verifying Game-Like Bounty Board Categorization & Live Tic
   assert.strictEqual(tilePlan.bountiesBreakdown.boardBonusEnabled, false, 'Bonus not awarded when not all regular bounties are done');
 
   console.log(`  ✓ 7 Categories registered: ${actualKeys.join(', ')}`);
-  console.log(`  ✓ Canonical Roster: 24 regular + 19 animal bounties (43 total)`);
+  console.log(`  ✓ Canonical Roster: 27 regular + 16 animal bounties (43 total)`);
   console.log(`  ✓ Live Farm Derivation: dynamically reflects exact farm bounties`);
   console.log('✅ TEST 19 PASSED: Bounty Board categorization & live derivation verified.\n');
 }
@@ -1000,4 +1012,42 @@ console.log('Test 23: Verifying Week 9 Auction Week keeps Deliveries/Logins and 
   console.log('✅ TEST 23 PASSED: Week 9 Auction Week Bounties & Chores 0-ticket rule verified.\n');
 }
 
-console.log('🎉 ALL 23 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');
+// ---------------------------------------------------------------------------
+// Test 24: Projections Pop-Up Modal Open / Close / Toggle
+// ---------------------------------------------------------------------------
+console.log('Test 24: Verifying Ticket Projections pop-up modal open, close & toggle...');
+{
+  const modalClasses = new Set();
+  const mockModal = {
+    classList: {
+      add: (c) => modalClasses.add(c),
+      remove: (c) => modalClasses.delete(c),
+      contains: (c) => modalClasses.has(c)
+    }
+  };
+  const mockContainer = { innerHTML: '' };
+  globalThis.document = {
+    getElementById: (id) => {
+      if (id === 'projectionsModal') return mockModal;
+      if (id === 'weeklyProjectionsContainer') return mockContainer;
+      return null;
+    },
+    body: { classList: { contains: () => false } }
+  };
+
+  openProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), true, 'openProjectionsModal must add .show');
+  assert.ok(mockContainer.innerHTML.includes('projection-cards-grid'), 'openProjectionsModal must render projection cards');
+
+  closeProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), false, 'closeProjectionsModal must remove .show');
+
+  toggleProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), true, 'toggleProjectionsModal must open closed modal');
+  toggleProjectionsModal();
+  assert.strictEqual(modalClasses.has('show'), false, 'toggleProjectionsModal must close open modal');
+
+  console.log('✅ TEST 24 PASSED: Ticket Projections pop-up modal open, close & toggle verified.\n');
+}
+
+console.log('🎉 ALL 24 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');

@@ -273,6 +273,7 @@
         </button>
         <button id="chapterLogsBtn" onclick="openChapterLogsModal()" class="btn btn-wood">📜 CHAPTER LOGS</button>
         <button id="guideBtn" onclick="toggleGuideModal()" class="btn btn-wood">📖 GUIDE</button>
+        <button id="projectionsBtn" onclick="openProjectionsModal()" class="btn btn-wood" title="Open Ticket Projections & Weekly Routine Planner">🔮 PROJECTIONS</button>
         <button id="leaderboardBtn" onclick="openLeaderboardModal()" class="btn btn-wood" title="View Sunflower Land Ticket Leaderboard and search ranks">🏆 LEADERBOARD</button>
       </div>
     </div>
@@ -447,7 +448,6 @@
       <div class="chart-header">
         <div class="chart-tab-group">
           <button id="tabWeeklyProgression" class="chart-tab-btn active" onclick="switchChartTab('progression')">📈 WEEKLY PROGRESSION</button>
-          <button id="tabWeeklyProjections" class="chart-tab-btn" onclick="switchChartTab('projections')">🔮 TICKET PROJECTIONS</button>
         </div>
         <div id="chartHeaderRight" class="chart-legend">
           <span id="chartSummaryBadge" class="badge chapter-week-badge chart-week-badge">0 WEEKS RECORDED</span>
@@ -459,9 +459,6 @@
       </div>
       <div class="chart-container" id="weeklyChartContainer">
         <p style="color:#8C7853; font-size:12px; font-weight:bold; text-align:center; padding: 12px 0;">Loading weekly chart data...</p>
-      </div>
-      <div class="projections-container" id="weeklyProjectionsContainer" style="display:none;">
-        <p style="color:#8C7853; font-size:12px; font-weight:bold; text-align:center; padding: 12px 0;">Loading projections...</p>
       </div>
     </div>
   </div>
@@ -499,10 +496,11 @@
         <div class="guide-card">
           <div class="guide-card-title">🔮 3. TICKET PROJECTIONS & ROUTINE PLANNER</div>
           <div class="guide-card-text">
-            • <strong>Deterministic Planner:</strong> Switch to the <strong>🔮 TICKET PROJECTIONS</strong> tab to forecast your entire season. Customize your weekly NPC deliveries, weekly 2x bonus day, regular + animal bounties (+100 board bonus), chores, and one-time Chapter Track tickets.<br/>
-            • <strong>Weekly Overrides:</strong> Customize specific weeks (like Week 9 Auction or Week 12 Finale) with different routines.<br/>
-            • <strong>4 Forecast Scenarios:</strong> Toggle between 📋 Planned Routine, 🚀 Run-Rate (current pace), 🎯 Target Pace, and ⚡ Custom Pace.<br/>
-            • <strong>Milestone Cards:</strong> Track your pace against Week 9 Auction Week (Jan 04 – Jan 10) and Week 12 Season Finale (Jan 25 – Feb 01).
+            • <strong>Pop-Up Planner:</strong> Click <strong>🔮 PROJECTIONS</strong> in the top toolbar to open the forecast pop-up. The <strong>📋 Weekly Routine Planner</strong> (expanded by default) and <strong>📊 Week-by-Week Forecast Roadmap</strong> are both collapsible.<br/>
+            • <strong>Routine Controls:</strong> Customize weekly NPC deliveries, 2x bonus day, regular + animal bounties (Chicken, Cow, Sheep +100 board bonus), chores, and one-time Chapter Track tickets. You can also set per-week overrides (e.g. Week 12 Finale).<br/>
+            • <strong>Week 9 Auction Week:</strong> Bounties and Chores award <strong>0 Chapter Tickets</strong> during Week 9 (Jan 04 – Jan 10); Deliveries and Daily Logins still count.<br/>
+            • <strong>Planned Routine Forecast:</strong> Projects your season strictly from your Planned Routine (including any per-week overrides) plus one-time Chapter Track tickets.<br/>
+            • <strong>Milestone Cards & Track Points:</strong> Forecast Week 9 Auction Week and Week 12 Season Finale tickets alongside projected Track Points &amp; Level (Deliveries/Bounties = 5 pts/tix, Chores = 3 pts/tix, Logins/Track = 0 pts).
           </div>
         </div>
 
@@ -552,6 +550,23 @@
             • <strong>📜 CHAPTER LOGS:</strong> Open chapter logs in the header to view or lock historical season snapshots (e.g. Chapter 15 Ascension Age).<br/>
             • <strong>🔥 ITEMS BURNED:</strong> View the total quantity and SFL costs of all crops, food, and animal items consumed throughout the season.
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TICKET PROJECTIONS MODAL -->
+  <div id="projectionsModal" class="modal">
+    <div class="modal-content" style="max-width: 1020px; max-height: 92vh; width: 96%;">
+      <div class="modal-header">
+        <h3 id="projectionsModalTitle" style="font-size: 14px; font-weight: 900; color: #FFF8DC; display: flex; align-items: center; gap: 6px; margin: 0;">
+          <span>🔮</span> <span>TICKET PROJECTIONS &amp; ROUTINE PLANNER</span>
+        </h3>
+        <button type="button" onclick="closeProjectionsModal()" class="btn btn-wood" style="padding: 4px 8px; font-size: 11px;">✕ CLOSE</button>
+      </div>
+      <div class="modal-body" id="projectionsModalBody" style="display: flex; flex-direction: column; gap: 14px; max-height: 82vh; overflow-y: auto; padding: 14px;">
+        <div class="projections-container" id="weeklyProjectionsContainer">
+          <p style="color:#8C7853; font-size:12px; font-weight:bold; text-align:center; padding: 12px 0;">Loading projections...</p>
         </div>
       </div>
     </div>

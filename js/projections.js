@@ -89,7 +89,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
     regularTix: 462,
     boardBonusEnabled: true, // +100 Tix Board Bonus
     animalEnabled: true,
-    animalTix: 112
+    animalTix: 91
   },
   chores: {
     enabled: true,
@@ -106,7 +106,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
   /**
    * Canonical Sunflower Land In-Game Bounty Roster with authentic sprites and default ticket yields.
    * Total: 27 Regular (5 Flowers, 5 Fishes, 3 Crustaceans, 3 Obsidian, 3 Giant Fruits, 3 Exotic Crops, 5 Dolls)
-   *      + 19 Animal (8 Chicken, 4 Cow, 4 Sheep, 3 Pig) = 46 Bounties.
+   *      + 16 Animal (8 Chicken, 4 Cow, 4 Sheep) = 43 Bounties.
    */
   export const DEFAULT_ROSTER_BOUNTIES = [
     // 1. Flowers (🌸) - 5 bounties
@@ -150,7 +150,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
     { id: 'b_lunar_doll',       name: 'Lunar Doll',        category: 'dolls',       defaultTickets: 28, icon: 'lunar_doll' },
     { id: 'b_moo_doll',         name: 'Moo Doll',          category: 'dolls',       defaultTickets: 23, icon: 'moo_doll' },
 
-    // 8. Animal Bounties (🐔) - 19 bounties (8 Chicken, 4 Cow, 4 Sheep, 3 Pig)
+    // 8. Animal Bounties (🐔) - 16 bounties (8 Chicken, 4 Cow, 4 Sheep)
     { id: 'b_chicken_lvl3',     name: 'Chicken (Lvl 3+)',    category: 'animals', defaultTickets: 4, icon: 'chicken', level: '3+' },
     { id: 'b_chicken_lvl5',     name: 'Chicken (Lvl 5+)',    category: 'animals', defaultTickets: 4, icon: 'chicken', level: '5+' },
     { id: 'b_chicken_lvl6',     name: 'Chicken (Lvl 6+)',    category: 'animals', defaultTickets: 5, icon: 'chicken', level: '6+' },
@@ -168,11 +168,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
     { id: 'b_sheep_lvl5',       name: 'Sheep (Lvl 5+)',      category: 'animals', defaultTickets: 5, icon: 'sheep',   level: '5+' },
     { id: 'b_sheep_lvl6',       name: 'Sheep (Lvl 6+)',      category: 'animals', defaultTickets: 6, icon: 'sheep',   level: '6+' },
     { id: 'b_sheep_lvl8',       name: 'Sheep (Lvl 8+)',      category: 'animals', defaultTickets: 6, icon: 'sheep',   level: '8+' },
-    { id: 'b_sheep_lvl12',      name: 'Sheep (Lvl 12+)',     category: 'animals', defaultTickets: 7, icon: 'sheep',   level: '12+' },
-
-    { id: 'b_pig_lvl3',         name: 'Pig (Lvl 3+)',        category: 'animals', defaultTickets: 6, icon: 'cow',     level: '3+' },
-    { id: 'b_pig_lvl6',         name: 'Pig (Lvl 6+)',        category: 'animals', defaultTickets: 7, icon: 'cow',     level: '6+' },
-    { id: 'b_pig_lvl14',        name: 'Pig (Lvl 14+)',       category: 'animals', defaultTickets: 8, icon: 'cow',     level: '14+' }
+    { id: 'b_sheep_lvl12',      name: 'Sheep (Lvl 12+)',     category: 'animals', defaultTickets: 7, icon: 'sheep',   level: '12+' }
   ];
 
   export const BOUNTY_CATEGORIES = [
@@ -243,8 +239,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
           if (card.category === 'animals') {
             const kindMatch = (cKey.includes('chicken') && bKey.includes('chicken')) ||
                               (cKey.includes('cow') && (bKey.includes('cow') || bKey.includes('bull'))) ||
-                              (cKey.includes('sheep') && bKey.includes('sheep')) ||
-                              (cKey.includes('pig') && bKey.includes('pig'));
+                              (cKey.includes('sheep') && bKey.includes('sheep'));
             if (kindMatch && card.level !== undefined) {
               let bLevel = b.level;
               if (!bLevel) {
@@ -336,6 +331,7 @@ let _activeScenario = 'planned'; // 'planned' | 'current' | 'target' | 'custom'
 let _customPace = 0;
 let _plannerSelectedWeek = 'template'; // 'template' | number (e.g. 8, 12)
 let _plannerSectionTab = 'deliveries'; // 'deliveries' | 'bounties' | 'chores'
+let _plannerExpanded = true;
 let _lastProjectionInput = null;
 
 // ---------------------------------------------------------------------------
@@ -685,6 +681,8 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
   // Total tickets earned so far strictly includes task tickets + actual login tickets + actual track tickets
   const totalEarned = taskEarned + actualLoginTix + actualTrackTix;
+  // Recurring weekly tickets exclude one-time Chapter Track milestone rewards
+  const recurringEarned = taskEarned + actualLoginTix;
   // Baseline points start from live synced chapterPoints when available, else derived tracked points
   const totalPointsEarned = actualChapterPoints > 0 ? actualChapterPoints : trackedPointsEarned;
   const activeTrackConfig = getActiveChapterTrackConfig();
@@ -711,7 +709,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
   const effectiveTotalTrack = isTrackEnabled ? Math.max(actualTrackTix, plannedTrackTix) : actualTrackTix;
   const pendingTrackTix = Math.max(0, effectiveTotalTrack - actualTrackTix);
 
-  const pCurrent = elapsedWeeks > 0 && totalEarned > 0 ? totalEarned / elapsedWeeks : 0;
+  const pCurrent = elapsedWeeks > 0 && recurringEarned > 0 ? recurringEarned / elapsedWeeks : 0;
   const pCurrentPts = elapsedWeeks > 0 && totalPointsEarned > 0 ? totalPointsEarned / elapsedWeeks : 0;
   const safeTargetWeeks = Math.max(1, Math.min(12, parseInt(targetWeeks, 10) || 12));
   const pTarget = targetGoal > 0 && safeTargetWeeks > 0 ? targetGoal / safeTargetWeeks : 0;
@@ -890,6 +888,20 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
         const trackedCumulPts = cumulativePts + pts;
         cumulativePts = actualChapterPoints > 0 ? actualChapterPoints : trackedCumulPts;
         const trackLvl = getTrackProgressFromPoints(cumulativePts).level;
+
+        // Remaining projection for the live week (matches buildPlannedMilestone)
+        const curPlan = isPlannedMode
+          ? calculateWeekNpcPlan(weekNum, template, overrides, vipBonus, boostCount)
+          : null;
+        const totalDaysInCurWeek = weekNum === 1 ? 8 : 7;
+        const remainingDaysInWeek = Math.max(0, totalDaysInCurWeek - daysPassedInWeek);
+        const projectedRemainingTix = isPlannedMode
+          ? Math.round((curPlan.totalWeeklyTix / totalDaysInCurWeek) * remainingDaysInWeek)
+          : Math.round((pace / totalDaysInCurWeek) * remainingDaysInWeek);
+        const projectedRemainingPts = isPlannedMode
+          ? Math.round((curPlan.totalWeeklyPts / totalDaysInCurWeek) * remainingDaysInWeek)
+          : Math.round((pacePts / totalDaysInCurWeek) * remainingDaysInWeek);
+
         return {
           weekNum,
           value: weekVal,
@@ -902,7 +914,10 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
           taskTix: actualTasks,
           loginTix: weekLogins,
           trackBonus,
-          stackedBonus: 0
+          stackedBonus: 0,
+          projectedRemainingTix,
+          projectedRemainingPts,
+          projectedWeekTotal: weekVal + projectedRemainingTix
         };
       } else {
         const weekPlan = isPlannedMode
@@ -1000,6 +1015,10 @@ export function setPlannerOverrideWeek(weekVal) {
 export function setPlannerSectionTab(tab) {
   _plannerSectionTab = tab;
   reRenderProjections();
+}
+
+export function setPlannerExpanded(isOpen) {
+  _plannerExpanded = Boolean(isOpen);
 }
 
 export function togglePlannerNpc(npcId, weekVal) {
@@ -1387,7 +1406,7 @@ export function renderProjectionsView(proj) {
     return `<span class="proj-gap-badge proj-gap-even${dark ? ' dark' : ''}">On Target ✓</span>`;
   }
 
-  const active = proj.scenarios[proj.activeScenario];
+  const active = proj.scenarios.planned || proj.scenarios[proj.activeScenario];
   const wAuction = active.auctionWeek || active.week9 || active.week8;
   const w12 = active.week12;
   const pace = active.pace;
@@ -1460,9 +1479,18 @@ export function renderProjectionsView(proj) {
     const stackedBadgeHtml = row.stackedBonus > 0
       ? `<span class="roadmap-stacked-badge" title="Includes +${row.stackedBonus} tickets from Monday Stacked Deliveries (Sunday Rollover)">+${row.stackedBonus}📦</span>`
       : '';
-    const rowTitle = `Week ${row.weekNum}: Tasks: ${row.taskTix} | Logins: ${row.loginTix}${row.trackBonus > 0 ? ` | Track: ${row.trackBonus}` : ''}${row.stackedBonus > 0 ? ` | Stacked: ${row.stackedBonus}` : ''} | Track Pts: +${(row.pts || 0).toLocaleString()}`;
+    const liveProjBadgeHtml = (row.type === 'current' && row.projectedRemainingTix > 0)
+      ? `<span class="roadmap-live-proj-badge" title="Projected remaining for Live Week ${row.weekNum}: +${row.projectedRemainingTix.toLocaleString()} tix → ~${(row.projectedWeekTotal || row.value + row.projectedRemainingTix).toLocaleString()} week total">+${row.projectedRemainingTix.toLocaleString()} proj.</span>`
+      : '';
+    const liveCumulHtml = (row.type === 'current' && row.projectedRemainingTix > 0)
+      ? `<div class="roadmap-live-proj-sub" title="Projected cumulative total at end of Week ${row.weekNum}">→ ~${(row.cumulative + row.projectedRemainingTix).toLocaleString()} proj.</div>`
+      : '';
+    const livePtsProjHtml = (row.type === 'current' && row.projectedRemainingPts > 0)
+      ? `<span class="roadmap-live-proj-pts" title="Projected remaining Track Points for Week ${row.weekNum}"> (+${row.projectedRemainingPts.toLocaleString()} proj.)</span>`
+      : '';
+    const rowTitle = `Week ${row.weekNum}: Tasks: ${row.taskTix} | Logins: ${row.loginTix}${row.trackBonus > 0 ? ` | Track: ${row.trackBonus}` : ''}${row.stackedBonus > 0 ? ` | Stacked: ${row.stackedBonus}` : ''}${row.projectedRemainingTix > 0 ? ` | Live Proj: +${row.projectedRemainingTix}` : ''} | Track Pts: +${(row.pts || 0).toLocaleString()}`;
     const maxLvl = proj.activeTrackConfig?.milestones?.length || 60;
-    const ptsTitle = `Weekly Track Points: +${(row.pts || 0).toLocaleString()} | Total: ${(row.cumulativePts || 0).toLocaleString()} pts (Lvl ${row.trackLvl || 0}/${maxLvl})${row.inGameSyncPts ? ` | Synced from SFL: ${row.inGameSyncPts.toLocaleString()} pts` : ''}`;
+    const ptsTitle = `Weekly Track Points: +${(row.pts || 0).toLocaleString()}${row.projectedRemainingPts > 0 ? ` (+${row.projectedRemainingPts.toLocaleString()} proj.)` : ''} | Total: ${(row.cumulativePts || 0).toLocaleString()} pts (Lvl ${row.trackLvl || 0}/${maxLvl})${row.inGameSyncPts ? ` | Synced from SFL: ${row.inGameSyncPts.toLocaleString()} pts` : ''}`;
     const dateRangeStr = getWeekDateRange(row.weekNum);
     const dateRangeHtml = dateRangeStr ? `<span class="roadmap-date-sub" style="font-size:10px; font-weight:700; opacity:0.75; margin-left:auto;">${dateRangeStr}</span>` : '';
     return `<tr class="${isAuction || isFinale ? 'roadmap-highlight-row' : ''}${isDark ? ' dark' : ''}">
@@ -1473,10 +1501,11 @@ export function renderProjectionsView(proj) {
         ${loginBadgeHtml}
         ${trackBadgeHtml}
         ${stackedBadgeHtml}
+        ${liveProjBadgeHtml}
       </td>
-      <td class="roadmap-cell roadmap-cumul-cell">${row.cumulative.toLocaleString()} total</td>
+      <td class="roadmap-cell roadmap-cumul-cell">${row.cumulative.toLocaleString()} total${liveCumulHtml}</td>
       <td class="roadmap-cell roadmap-pts-cell" title="${ptsTitle}">
-        <span class="roadmap-pts-add">+${(row.pts || 0).toLocaleString()}</span>
+        <span class="roadmap-pts-add">+${(row.pts || 0).toLocaleString()}${livePtsProjHtml}</span>
         <span class="roadmap-pts-cumul">${(row.cumulativePts || 0).toLocaleString()} • Lvl ${row.trackLvl || 0}</span>
       </td>
     </tr>`;
@@ -1843,36 +1872,19 @@ export function renderProjectionsView(proj) {
     </div>
 
     <div class="scenario-selector${isDark ? ' dark' : ''}">
-      <span class="scenario-label">Forecast Scenario:</span>
-      ${scenarioBtn('planned', '📋 Planned Routine', proj.scenarios.planned.pace)}
-      ${scenarioBtn('current', '🚀 Run-Rate', proj.scenarios.current.pace)}
-      ${scenarioBtn('target', '🎯 Target Pace', proj.scenarios.target.pace)}
-      <span class="scenario-custom-wrap">
-        <button
-          class="scenario-pill${proj.activeScenario === 'custom' ? ' active' : ''}${isDark ? ' dark' : ''}"
-          onclick="setProjectionScenario('custom', document.getElementById('customPaceInput').value)"
-        >⚡ Custom</button>
-        <input
-          id="customPaceInput"
-          type="number"
-          min="0"
-          max="9999"
-          step="1"
-          value="${Math.round(proj.customPace) || 100}"
-          class="scenario-custom-input${isDark ? ' dark' : ''}"
-          onfocus="this.select()"
-          onkeydown="if(event.key === 'Enter') this.blur()"
-          onchange="setProjectionScenario('custom', this.value)"
-          placeholder="Tix/Wk"
-        />
-        <span class="scenario-custom-unit">Tix/Wk</span>
-      </span>
+      <span class="scenario-label">Forecast:</span>
+      <span class="scenario-pill active${isDark ? ' dark' : ''}" style="cursor: default;">📋 Planned Routine${proj.scenarios.planned.pace > 0 ? ` (${Math.round(proj.scenarios.planned.pace)}/wk)` : ''}</span>
     </div>
 
     ${goalDateHtml}
 
-    <!-- Deterministic Weekly Routine Planner -->
-    <div class="planner-card${isDark ? ' dark' : ''}">
+    <!-- Deterministic Weekly Routine Planner (Collapsible, expanded by default) -->
+    <details class="planner-details${isDark ? ' dark' : ''}" ${_plannerExpanded ? 'open' : ''} ontoggle="setPlannerExpanded(this.open)">
+      <summary class="planner-summary">
+        <span class="planner-summary-title"><span class="planner-chevron" aria-hidden="true">▾</span>📋 Weekly Routine Planner</span>
+        <span class="planner-summary-meta">${activePlan.totalWeeklyTix.toLocaleString()} Tix/Wk • ${activePlan.totalWeeklyPts.toLocaleString()} Pts/Wk</span>
+      </summary>
+    <div class="planner-card${isDark ? ' dark' : ''}" style="margin-top: 8px;">
       <div class="planner-header">
         <div class="planner-title-wrap">
           <span class="planner-title">📋 WEEKLY ROUTINE PLANNER</span>
@@ -1932,6 +1944,7 @@ export function renderProjectionsView(proj) {
         ` : ''}
       </div>
     </div>
+    </details>
 
     <details class="roadmap-details${isDark ? ' dark' : ''}">
       <summary class="roadmap-summary">📊 Week-by-Week Forecast Roadmap (Nov 08, 2026 – Feb 01, 2027)</summary>
@@ -1951,4 +1964,41 @@ export function renderProjectionsView(proj) {
       </div>
     </details>
   `;
+}
+
+export function openProjectionsModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('projectionsModal');
+  if (!modal) return;
+  if (typeof modal.addEventListener === 'function' && !modal.dataset?.backdropBound) {
+    if (modal.dataset) modal.dataset.backdropBound = '1';
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeProjectionsModal();
+    });
+  }
+  if (_lastProjectionInput) {
+    reRenderProjections();
+  } else {
+    const targetGoal = Math.max(0, parseInt(document.getElementById('targetGoalInput')?.value, 10) || 1000);
+    const targetWeeks = Math.max(1, Math.min(12, parseInt(document.getElementById('targetWeeksInput')?.value, 10) || 12));
+    renderProjectionsView(calculateProjections([], '', targetGoal, targetWeeks));
+  }
+  modal.classList.add('show');
+}
+
+export function closeProjectionsModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('projectionsModal');
+  if (modal) modal.classList.remove('show');
+}
+
+export function toggleProjectionsModal() {
+  if (typeof document === 'undefined') return;
+  const modal = document.getElementById('projectionsModal');
+  if (!modal) return;
+  if (modal.classList.contains('show')) {
+    closeProjectionsModal();
+  } else {
+    openProjectionsModal();
+  }
 }

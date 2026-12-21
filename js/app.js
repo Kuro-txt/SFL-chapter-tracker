@@ -82,6 +82,7 @@ import {
   togglePlannerNpcDouble,
   toggleAllNpcDouble,
   setPlannerSectionTab,
+  setPlannerExpanded,
   togglePlannerBounty,
   togglePlannerBountyTile,
   toggleAllPlannerBountyTiles,
@@ -98,7 +99,10 @@ import {
   togglePlannerLogin,
   togglePlannerTrack,
   setPlannerTrackTix,
-  togglePlannerStackedDeliveries
+  togglePlannerStackedDeliveries,
+  openProjectionsModal,
+  closeProjectionsModal,
+  toggleProjectionsModal
 } from './projections.js';
 import { state, checkAndAutoClaimDailyLogin, handleDailyLoginToggle, recomputeCoinCosts, applyCustomPricesToItems, getTaxPercent } from './state.js';
 import { calculateTrackTickets, updateTrackLevelBadge } from './chapter-tracks.js';
@@ -220,6 +224,7 @@ window.resetPlannerOverride = resetPlannerOverride;
 window.togglePlannerNpcDouble = togglePlannerNpcDouble;
 window.toggleAllNpcDouble = toggleAllNpcDouble;
 window.setPlannerSectionTab = setPlannerSectionTab;
+window.setPlannerExpanded = setPlannerExpanded;
 window.togglePlannerBounty = togglePlannerBounty;
 window.togglePlannerBountyTile = togglePlannerBountyTile;
 window.toggleAllPlannerBountyTiles = toggleAllPlannerBountyTiles;
@@ -237,6 +242,9 @@ window.togglePlannerLogin = togglePlannerLogin;
 window.togglePlannerTrack = togglePlannerTrack;
 window.setPlannerTrackTix = setPlannerTrackTix;
 window.togglePlannerStackedDeliveries = togglePlannerStackedDeliveries;
+window.openProjectionsModal = openProjectionsModal;
+window.closeProjectionsModal = closeProjectionsModal;
+window.toggleProjectionsModal = toggleProjectionsModal;
 window.showChartTooltip = showChartTooltip;
 window.moveChartTooltip = moveChartTooltip;
 window.hideChartTooltip = hideChartTooltip;
