@@ -331,7 +331,7 @@ let _activeScenario = 'planned'; // 'planned' | 'current' | 'target' | 'custom'
 let _customPace = 0;
 let _plannerSelectedWeek = 'template'; // 'template' | number (e.g. 8, 12)
 let _plannerSectionTab = 'deliveries'; // 'deliveries' | 'bounties' | 'chores'
-let _plannerExpanded = false;
+let _plannerExpanded = true;
 let _lastProjectionInput = null;
 
 // ---------------------------------------------------------------------------
@@ -1389,7 +1389,7 @@ export function renderProjectionsView(proj) {
     return `<span class="proj-gap-badge proj-gap-even${dark ? ' dark' : ''}">On Target ✓</span>`;
   }
 
-  const active = proj.scenarios[proj.activeScenario];
+  const active = proj.scenarios.planned || proj.scenarios[proj.activeScenario];
   const wAuction = active.auctionWeek || active.week9 || active.week8;
   const w12 = active.week12;
   const pace = active.pace;
@@ -1845,38 +1845,16 @@ export function renderProjectionsView(proj) {
     </div>
 
     <div class="scenario-selector${isDark ? ' dark' : ''}">
-      <span class="scenario-label">Forecast Scenario:</span>
-      ${scenarioBtn('planned', '📋 Planned Routine', proj.scenarios.planned.pace)}
-      ${scenarioBtn('current', '🚀 Current Pace', proj.scenarios.current.pace)}
-      ${scenarioBtn('target', '🎯 Target Pace', proj.scenarios.target.pace)}
-      <span class="scenario-custom-wrap">
-        <button
-          class="scenario-pill${proj.activeScenario === 'custom' ? ' active' : ''}${isDark ? ' dark' : ''}"
-          onclick="setProjectionScenario('custom', document.getElementById('customPaceInput').value)"
-        >⚡ Custom</button>
-        <input
-          id="customPaceInput"
-          type="number"
-          min="0"
-          max="9999"
-          step="1"
-          value="${Math.round(proj.customPace) || 100}"
-          class="scenario-custom-input${isDark ? ' dark' : ''}"
-          onfocus="this.select()"
-          onkeydown="if(event.key === 'Enter') this.blur()"
-          onchange="setProjectionScenario('custom', this.value)"
-          placeholder="Tix/Wk"
-        />
-        <span class="scenario-custom-unit">Tix/Wk</span>
-      </span>
+      <span class="scenario-label">Forecast:</span>
+      <span class="scenario-pill active${isDark ? ' dark' : ''}" style="cursor: default;">📋 Planned Routine${proj.scenarios.planned.pace > 0 ? ` (${Math.round(proj.scenarios.planned.pace)}/wk)` : ''}</span>
     </div>
 
     ${goalDateHtml}
 
-    <!-- Deterministic Weekly Routine Planner (Collapsible) -->
+    <!-- Deterministic Weekly Routine Planner (Collapsible, expanded by default) -->
     <details class="planner-details${isDark ? ' dark' : ''}" ${_plannerExpanded ? 'open' : ''} ontoggle="setPlannerExpanded(this.open)">
       <summary class="planner-summary">
-        <span>📋 Weekly Routine Planner</span>
+        <span class="planner-summary-title"><span class="planner-chevron" aria-hidden="true">▾</span>📋 Weekly Routine Planner</span>
         <span class="planner-summary-meta">${activePlan.totalWeeklyTix.toLocaleString()} Tix/Wk • ${activePlan.totalWeeklyPts.toLocaleString()} Pts/Wk</span>
       </summary>
     <div class="planner-card${isDark ? ' dark' : ''}" style="margin-top: 8px;">
