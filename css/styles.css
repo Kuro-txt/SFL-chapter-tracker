@@ -4597,6 +4597,7 @@ body.dark-mode .boosts-login-sep {
 }
 
 /* Roadmap Details & Table */
+.planner-details,
 .roadmap-details {
   background: #FFF8DC;
   border: 1.5px solid #D2B48C;
@@ -4604,6 +4605,7 @@ body.dark-mode .boosts-login-sep {
   padding: 8px 12px;
 }
 
+.planner-summary,
 .roadmap-summary {
   font-size: 12px;
   font-weight: 900;
@@ -4613,6 +4615,22 @@ body.dark-mode .boosts-login-sep {
   padding: 4px 0;
 }
 
+.planner-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.planner-summary-meta {
+  font-size: 11px;
+  font-weight: 800;
+  color: #8B5A2B;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.planner-summary:hover,
 .roadmap-summary:hover {
   color: #8B5A2B;
 }
@@ -4847,15 +4865,22 @@ body.dark-mode .proj-goal-miss {
   color: #FDE68A !important;
 }
 
+body.dark-mode .planner-details,
 body.dark-mode .roadmap-details {
   background: #1E293B !important;
   border-color: #334155 !important;
 }
 
+body.dark-mode .planner-summary,
 body.dark-mode .roadmap-summary {
   color: #CBD5E1 !important;
 }
 
+body.dark-mode .planner-summary-meta {
+  color: #38BDF8 !important;
+}
+
+body.dark-mode .planner-summary:hover,
 body.dark-mode .roadmap-summary:hover {
   color: #38BDF8 !important;
 }

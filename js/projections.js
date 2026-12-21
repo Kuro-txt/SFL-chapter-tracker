@@ -331,6 +331,7 @@ let _activeScenario = 'planned'; // 'planned' | 'current' | 'target' | 'custom'
 let _customPace = 0;
 let _plannerSelectedWeek = 'template'; // 'template' | number (e.g. 8, 12)
 let _plannerSectionTab = 'deliveries'; // 'deliveries' | 'bounties' | 'chores'
+let _plannerExpanded = false;
 let _lastProjectionInput = null;
 
 // ---------------------------------------------------------------------------
@@ -680,6 +681,8 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
   // Total tickets earned so far strictly includes task tickets + actual login tickets + actual track tickets
   const totalEarned = taskEarned + actualLoginTix + actualTrackTix;
+  // Recurring weekly tickets exclude one-time Chapter Track milestone rewards
+  const recurringEarned = taskEarned + actualLoginTix;
   // Baseline points start from live synced chapterPoints when available, else derived tracked points
   const totalPointsEarned = actualChapterPoints > 0 ? actualChapterPoints : trackedPointsEarned;
   const activeTrackConfig = getActiveChapterTrackConfig();
@@ -706,7 +709,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
   const effectiveTotalTrack = isTrackEnabled ? Math.max(actualTrackTix, plannedTrackTix) : actualTrackTix;
   const pendingTrackTix = Math.max(0, effectiveTotalTrack - actualTrackTix);
 
-  const pCurrent = elapsedWeeks > 0 && totalEarned > 0 ? totalEarned / elapsedWeeks : 0;
+  const pCurrent = elapsedWeeks > 0 && recurringEarned > 0 ? recurringEarned / elapsedWeeks : 0;
   const pCurrentPts = elapsedWeeks > 0 && totalPointsEarned > 0 ? totalPointsEarned / elapsedWeeks : 0;
   const safeTargetWeeks = Math.max(1, Math.min(12, parseInt(targetWeeks, 10) || 12));
   const pTarget = targetGoal > 0 && safeTargetWeeks > 0 ? targetGoal / safeTargetWeeks : 0;
@@ -995,6 +998,10 @@ export function setPlannerOverrideWeek(weekVal) {
 export function setPlannerSectionTab(tab) {
   _plannerSectionTab = tab;
   reRenderProjections();
+}
+
+export function setPlannerExpanded(isOpen) {
+  _plannerExpanded = Boolean(isOpen);
 }
 
 export function togglePlannerNpc(npcId, weekVal) {
@@ -1866,8 +1873,13 @@ export function renderProjectionsView(proj) {
 
     ${goalDateHtml}
 
-    <!-- Deterministic Weekly Routine Planner -->
-    <div class="planner-card${isDark ? ' dark' : ''}">
+    <!-- Deterministic Weekly Routine Planner (Collapsible) -->
+    <details class="planner-details${isDark ? ' dark' : ''}" ${_plannerExpanded ? 'open' : ''} ontoggle="setPlannerExpanded(this.open)">
+      <summary class="planner-summary">
+        <span>📋 Weekly Routine Planner</span>
+        <span class="planner-summary-meta">${activePlan.totalWeeklyTix.toLocaleString()} Tix/Wk • ${activePlan.totalWeeklyPts.toLocaleString()} Pts/Wk</span>
+      </summary>
+    <div class="planner-card${isDark ? ' dark' : ''}" style="margin-top: 8px;">
       <div class="planner-header">
         <div class="planner-title-wrap">
           <span class="planner-title">📋 WEEKLY ROUTINE PLANNER</span>
@@ -1927,6 +1939,7 @@ export function renderProjectionsView(proj) {
         ` : ''}
       </div>
     </div>
+    </details>
 
     <details class="roadmap-details${isDark ? ' dark' : ''}">
       <summary class="roadmap-summary">📊 Week-by-Week Forecast Roadmap (Nov 08, 2026 – Feb 01, 2027)</summary>

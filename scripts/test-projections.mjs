@@ -518,6 +518,11 @@ console.log('Test 14: Verifying Week-by-Week Roadmap with Track Tickets and Dail
   assert.strictEqual(proj.actualLoginTix, 17);
   assert.strictEqual(proj.actualTrackTix, 100);
   assert.strictEqual(proj.totalEarned, 357, `Expected totalEarned 357, got ${proj.totalEarned}`);
+  const expectedCurrentPace = (240 + 17) / proj.elapsedWeeks;
+  assert.ok(
+    Math.abs(proj.scenarios.current.pace - expectedCurrentPace) < 0.01,
+    `Current Pace must exclude one-time track tickets: expected ${expectedCurrentPace}, got ${proj.scenarios.current.pace}`
+  );
 
   // Week-by-week roadmap verification
   const roadmap = proj.roadmap;

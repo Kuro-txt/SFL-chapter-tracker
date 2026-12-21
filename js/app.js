@@ -74,6 +74,7 @@ import {
   togglePlannerNpcDouble,
   toggleAllNpcDouble,
   setPlannerSectionTab,
+  setPlannerExpanded,
   togglePlannerBounty,
   togglePlannerBountyTile,
   toggleAllPlannerBountyTiles,
@@ -215,6 +216,7 @@ window.resetPlannerOverride = resetPlannerOverride;
 window.togglePlannerNpcDouble = togglePlannerNpcDouble;
 window.toggleAllNpcDouble = toggleAllNpcDouble;
 window.setPlannerSectionTab = setPlannerSectionTab;
+window.setPlannerExpanded = setPlannerExpanded;
 window.togglePlannerBounty = togglePlannerBounty;
 window.togglePlannerBountyTile = togglePlannerBountyTile;
 window.toggleAllPlannerBountyTiles = toggleAllPlannerBountyTiles;
