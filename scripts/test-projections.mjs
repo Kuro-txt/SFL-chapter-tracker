@@ -437,13 +437,13 @@ console.log('Test 13: Verifying direct ticket inputs & Week 9 Auction overrides.
   Object.keys(template.npcs).forEach(k => { template.npcs[k].enabled = false; });
   template.logins.enabled = false;
 
-  // Case A: Default values (Canonical 46 Bounties + 100 Board Bonus)
-  // Bounties: 462 (regular) + 112 (animals) + 100 (bonus) = 674 tix
+  // Case A: Default values (Canonical 43 Bounties + 100 Board Bonus)
+  // Bounties: 462 (regular) + 91 (animals) + 100 (bonus) = 653 tix
   // Chores: 7 tix
   const planDefault = calculateWeekNpcPlan('template', template, {}, 0, 0);
-  assert.strictEqual(planDefault.bountiesTix, 674);
+  assert.strictEqual(planDefault.bountiesTix, 653);
   assert.strictEqual(planDefault.choresTix, 7);
-  assert.strictEqual(planDefault.totalWeeklyTix, 681);
+  assert.strictEqual(planDefault.totalWeeklyTix, 660);
 
   // Case B: User enters custom amounts in template
   template.bounties.regularTix = 25;
@@ -727,11 +727,12 @@ console.log('Test 19: Verifying Game-Like Bounty Board Categorization & Live Tic
   assert.strictEqual(categorizeBounty({ name: 'Cow #1' }), 'animals');
   assert.strictEqual(categorizeBounty({ name: 'Sheep' }), 'animals');
 
-  // 3. Test canonical cards calculation (27 regular bounties + 19 animal bounties = 46)
+  // 3. Test canonical cards calculation (27 regular bounties + 16 animal bounties = 43)
   const defaultCards = getActiveBountyCards();
-  assert.strictEqual(defaultCards.cards.length, 46, `Canonical roster must be exactly 46 cards, got ${defaultCards.cards.length}`);
+  assert.strictEqual(defaultCards.cards.length, 43, `Canonical roster must be exactly 43 cards, got ${defaultCards.cards.length}`);
   assert.strictEqual(defaultCards.regularCount, 27, 'Must have 27 regular bounties (5 flowers + 5 fish + 3 crustaceans + 3 obsidian + 3 giant fruits + 3 crops + 5 dolls)');
-  assert.strictEqual(defaultCards.animalCount, 19, 'Must have 19 animal bounties (8 chicken + 4 cow + 4 sheep + 3 pig)');
+  assert.strictEqual(defaultCards.animalCount, 16, 'Must have 16 animal bounties (8 chicken + 4 cow + 4 sheep)');
+  assert.ok(!defaultCards.cards.some(c => c.id.startsWith('b_pig_')), 'Must not include pig bounties');
   assert.strictEqual(defaultCards.cards.find(c => c.id === 'b_giant_apple').tickets, 17, 'Giant Apple must yield 17 tix');
   assert.strictEqual(defaultCards.cards.find(c => c.id === 'b_giant_banana').tickets, 33, 'Giant Banana must yield 33 tix');
   assert.strictEqual(defaultCards.cards.find(c => c.id === 'b_giant_orange').tickets, 10, 'Giant Orange must yield 10 tix');
@@ -752,9 +753,9 @@ console.log('Test 19: Verifying Game-Like Bounty Board Categorization & Live Tic
     ]
   };
   const liveCards = getActiveBountyCards();
-  assert.strictEqual(liveCards.cards.length, 46, 'Must maintain 46 canonical roster cards with live overrides');
+  assert.strictEqual(liveCards.cards.length, 43, 'Must maintain 43 canonical roster cards with live overrides');
   assert.strictEqual(liveCards.regularCount, 27, '27 regular bounties');
-  assert.strictEqual(liveCards.animalCount, 19, '19 animal bounties');
+  assert.strictEqual(liveCards.animalCount, 16, '16 animal bounties');
   assert.strictEqual(liveCards.cards.find(c => c.id === 'b_blue_daffodil').tickets, 12);
   assert.strictEqual(liveCards.cards.find(c => c.id === 'b_octopus').tickets, 25);
   assert.strictEqual(liveCards.cards.find(c => c.id === 'b_chicken_lvl3').tickets, 6);
@@ -791,7 +792,7 @@ console.log('Test 19: Verifying Game-Like Bounty Board Categorization & Live Tic
   assert.strictEqual(tilePlan.bountiesBreakdown.boardBonusEnabled, false, 'Bonus not awarded when not all regular bounties are done');
 
   console.log(`  ✓ 7 Categories registered: ${actualKeys.join(', ')}`);
-  console.log(`  ✓ Canonical Roster: 24 regular + 19 animal bounties (43 total)`);
+  console.log(`  ✓ Canonical Roster: 27 regular + 16 animal bounties (43 total)`);
   console.log(`  ✓ Live Farm Derivation: dynamically reflects exact farm bounties`);
   console.log('✅ TEST 19 PASSED: Bounty Board categorization & live derivation verified.\n');
 }

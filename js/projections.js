@@ -89,7 +89,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
     regularTix: 462,
     boardBonusEnabled: true, // +100 Tix Board Bonus
     animalEnabled: true,
-    animalTix: 112
+    animalTix: 91
   },
   chores: {
     enabled: true,
@@ -106,7 +106,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
   /**
    * Canonical Sunflower Land In-Game Bounty Roster with authentic sprites and default ticket yields.
    * Total: 27 Regular (5 Flowers, 5 Fishes, 3 Crustaceans, 3 Obsidian, 3 Giant Fruits, 3 Exotic Crops, 5 Dolls)
-   *      + 19 Animal (8 Chicken, 4 Cow, 4 Sheep, 3 Pig) = 46 Bounties.
+   *      + 16 Animal (8 Chicken, 4 Cow, 4 Sheep) = 43 Bounties.
    */
   export const DEFAULT_ROSTER_BOUNTIES = [
     // 1. Flowers (🌸) - 5 bounties
@@ -150,7 +150,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
     { id: 'b_lunar_doll',       name: 'Lunar Doll',        category: 'dolls',       defaultTickets: 28, icon: 'lunar_doll' },
     { id: 'b_moo_doll',         name: 'Moo Doll',          category: 'dolls',       defaultTickets: 23, icon: 'moo_doll' },
 
-    // 8. Animal Bounties (🐔) - 19 bounties (8 Chicken, 4 Cow, 4 Sheep, 3 Pig)
+    // 8. Animal Bounties (🐔) - 16 bounties (8 Chicken, 4 Cow, 4 Sheep)
     { id: 'b_chicken_lvl3',     name: 'Chicken (Lvl 3+)',    category: 'animals', defaultTickets: 4, icon: 'chicken', level: '3+' },
     { id: 'b_chicken_lvl5',     name: 'Chicken (Lvl 5+)',    category: 'animals', defaultTickets: 4, icon: 'chicken', level: '5+' },
     { id: 'b_chicken_lvl6',     name: 'Chicken (Lvl 6+)',    category: 'animals', defaultTickets: 5, icon: 'chicken', level: '6+' },
@@ -168,11 +168,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
     { id: 'b_sheep_lvl5',       name: 'Sheep (Lvl 5+)',      category: 'animals', defaultTickets: 5, icon: 'sheep',   level: '5+' },
     { id: 'b_sheep_lvl6',       name: 'Sheep (Lvl 6+)',      category: 'animals', defaultTickets: 6, icon: 'sheep',   level: '6+' },
     { id: 'b_sheep_lvl8',       name: 'Sheep (Lvl 8+)',      category: 'animals', defaultTickets: 6, icon: 'sheep',   level: '8+' },
-    { id: 'b_sheep_lvl12',      name: 'Sheep (Lvl 12+)',     category: 'animals', defaultTickets: 7, icon: 'sheep',   level: '12+' },
-
-    { id: 'b_pig_lvl3',         name: 'Pig (Lvl 3+)',        category: 'animals', defaultTickets: 6, icon: 'cow',     level: '3+' },
-    { id: 'b_pig_lvl6',         name: 'Pig (Lvl 6+)',        category: 'animals', defaultTickets: 7, icon: 'cow',     level: '6+' },
-    { id: 'b_pig_lvl14',        name: 'Pig (Lvl 14+)',       category: 'animals', defaultTickets: 8, icon: 'cow',     level: '14+' }
+    { id: 'b_sheep_lvl12',      name: 'Sheep (Lvl 12+)',     category: 'animals', defaultTickets: 7, icon: 'sheep',   level: '12+' }
   ];
 
   export const BOUNTY_CATEGORIES = [
@@ -243,8 +239,7 @@ export const DEFAULT_PLANNER_TEMPLATE = {
           if (card.category === 'animals') {
             const kindMatch = (cKey.includes('chicken') && bKey.includes('chicken')) ||
                               (cKey.includes('cow') && (bKey.includes('cow') || bKey.includes('bull'))) ||
-                              (cKey.includes('sheep') && bKey.includes('sheep')) ||
-                              (cKey.includes('pig') && bKey.includes('pig'));
+                              (cKey.includes('sheep') && bKey.includes('sheep'));
             if (kindMatch && card.level !== undefined) {
               let bLevel = b.level;
               if (!bLevel) {
