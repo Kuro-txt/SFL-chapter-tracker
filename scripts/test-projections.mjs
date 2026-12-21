@@ -511,6 +511,7 @@ console.log('Test 14: Verifying Week-by-Week Roadmap with Track Tickets and Dail
     trackTickets: 100
   };
 
+  setProjectionScenario('planned');
   const proj = calculateProjections(displayItems, currentMondayKey, targetGoal, targetWeeks, externalActuals);
 
   // Total earned must strictly be: taskEarned (240) + actualLogins (17) + actualTrack (100) = 357
@@ -559,6 +560,28 @@ console.log('Test 14: Verifying Week-by-Week Roadmap with Track Tickets and Dail
   assert.strictEqual(roadmap[3].type, 'projected');
   assert.strictEqual(roadmap[3].trackBonus, 0, 'Track tickets must not repeat in Week 4');
   assert.ok(roadmap[3].loginTix > 0, 'Projected week includes planned login tickets');
+
+  // Roadmap W9 and W12 cumulative totals must match the top Planned Routine milestone cards
+  assert.strictEqual(
+    roadmap[8].cumulative,
+    proj.scenarios.planned.week9.projected,
+    `Roadmap W9 cumulative (${roadmap[8].cumulative}) must match Week 9 card (${proj.scenarios.planned.week9.projected})`
+  );
+  assert.strictEqual(
+    roadmap[11].cumulative,
+    proj.scenarios.planned.week12.projected,
+    `Roadmap W12 cumulative (${roadmap[11].cumulative}) must match Week 12 card (${proj.scenarios.planned.week12.projected})`
+  );
+  assert.strictEqual(
+    roadmap[8].cumulativePts,
+    proj.scenarios.planned.week9.projectedPoints,
+    `Roadmap W9 cumulativePts (${roadmap[8].cumulativePts}) must match Week 9 card (${proj.scenarios.planned.week9.projectedPoints})`
+  );
+  assert.strictEqual(
+    roadmap[11].cumulativePts,
+    proj.scenarios.planned.week12.projectedPoints,
+    `Roadmap W12 cumulativePts (${roadmap[11].cumulativePts}) must match Week 12 card (${proj.scenarios.planned.week12.projectedPoints})`
+  );
 
   console.log(`  ✓ Total Earned strictly includes all categories: Tasks (${proj.taskEarned}) + Logins (${proj.actualLoginTix}) + Track (${proj.actualTrackTix}) = ${proj.totalEarned}`);
   console.log(`  ✓ Week 1: ${roadmap[0].value} Tix (Tasks: ${roadmap[0].taskTix}, Logins: ${roadmap[0].loginTix})`);

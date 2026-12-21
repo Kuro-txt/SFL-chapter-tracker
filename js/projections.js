@@ -902,7 +902,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
           ? Math.round((curPlan.totalWeeklyPts / totalDaysInCurWeek) * remainingDaysInWeek)
           : Math.round((pacePts / totalDaysInCurWeek) * remainingDaysInWeek);
 
-        return {
+        const liveRow = {
           weekNum,
           value: weekVal,
           cumulative,
@@ -919,6 +919,13 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
           projectedRemainingPts,
           projectedWeekTotal: weekVal + projectedRemainingTix
         };
+
+        // Carry the live week's remaining projection forward into future rows so
+        // Roadmap W9 / W12 match the top milestone cards exactly.
+        cumulative += projectedRemainingTix;
+        cumulativePts += projectedRemainingPts;
+
+        return liveRow;
       } else {
         const weekPlan = isPlannedMode
           ? calculateWeekNpcPlan(weekNum, template, overrides, vipBonus, boostCount)
