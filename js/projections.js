@@ -888,6 +888,20 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
         const trackedCumulPts = cumulativePts + pts;
         cumulativePts = actualChapterPoints > 0 ? actualChapterPoints : trackedCumulPts;
         const trackLvl = getTrackProgressFromPoints(cumulativePts).level;
+
+        // Remaining projection for the live week (matches buildPlannedMilestone)
+        const curPlan = isPlannedMode
+          ? calculateWeekNpcPlan(weekNum, template, overrides, vipBonus, boostCount)
+          : null;
+        const totalDaysInCurWeek = weekNum === 1 ? 8 : 7;
+        const remainingDaysInWeek = Math.max(0, totalDaysInCurWeek - daysPassedInWeek);
+        const projectedRemainingTix = isPlannedMode
+          ? Math.round((curPlan.totalWeeklyTix / totalDaysInCurWeek) * remainingDaysInWeek)
+          : Math.round((pace / totalDaysInCurWeek) * remainingDaysInWeek);
+        const projectedRemainingPts = isPlannedMode
+          ? Math.round((curPlan.totalWeeklyPts / totalDaysInCurWeek) * remainingDaysInWeek)
+          : Math.round((pacePts / totalDaysInCurWeek) * remainingDaysInWeek);
+
         return {
           weekNum,
           value: weekVal,
@@ -900,7 +914,10 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
           taskTix: actualTasks,
           loginTix: weekLogins,
           trackBonus,
-          stackedBonus: 0
+          stackedBonus: 0,
+          projectedRemainingTix,
+          projectedRemainingPts,
+          projectedWeekTotal: weekVal + projectedRemainingTix
         };
       } else {
         const weekPlan = isPlannedMode
@@ -1462,9 +1479,18 @@ export function renderProjectionsView(proj) {
     const stackedBadgeHtml = row.stackedBonus > 0
       ? `<span class="roadmap-stacked-badge" title="Includes +${row.stackedBonus} tickets from Monday Stacked Deliveries (Sunday Rollover)">+${row.stackedBonus}📦</span>`
       : '';
-    const rowTitle = `Week ${row.weekNum}: Tasks: ${row.taskTix} | Logins: ${row.loginTix}${row.trackBonus > 0 ? ` | Track: ${row.trackBonus}` : ''}${row.stackedBonus > 0 ? ` | Stacked: ${row.stackedBonus}` : ''} | Track Pts: +${(row.pts || 0).toLocaleString()}`;
+    const liveProjBadgeHtml = (row.type === 'current' && row.projectedRemainingTix > 0)
+      ? `<span class="roadmap-live-proj-badge" title="Projected remaining for Live Week ${row.weekNum}: +${row.projectedRemainingTix.toLocaleString()} tix → ~${(row.projectedWeekTotal || row.value + row.projectedRemainingTix).toLocaleString()} week total">+${row.projectedRemainingTix.toLocaleString()} proj.</span>`
+      : '';
+    const liveCumulHtml = (row.type === 'current' && row.projectedRemainingTix > 0)
+      ? `<div class="roadmap-live-proj-sub" title="Projected cumulative total at end of Week ${row.weekNum}">→ ~${(row.cumulative + row.projectedRemainingTix).toLocaleString()} proj.</div>`
+      : '';
+    const livePtsProjHtml = (row.type === 'current' && row.projectedRemainingPts > 0)
+      ? `<span class="roadmap-live-proj-pts" title="Projected remaining Track Points for Week ${row.weekNum}"> (+${row.projectedRemainingPts.toLocaleString()} proj.)</span>`
+      : '';
+    const rowTitle = `Week ${row.weekNum}: Tasks: ${row.taskTix} | Logins: ${row.loginTix}${row.trackBonus > 0 ? ` | Track: ${row.trackBonus}` : ''}${row.stackedBonus > 0 ? ` | Stacked: ${row.stackedBonus}` : ''}${row.projectedRemainingTix > 0 ? ` | Live Proj: +${row.projectedRemainingTix}` : ''} | Track Pts: +${(row.pts || 0).toLocaleString()}`;
     const maxLvl = proj.activeTrackConfig?.milestones?.length || 60;
-    const ptsTitle = `Weekly Track Points: +${(row.pts || 0).toLocaleString()} | Total: ${(row.cumulativePts || 0).toLocaleString()} pts (Lvl ${row.trackLvl || 0}/${maxLvl})${row.inGameSyncPts ? ` | Synced from SFL: ${row.inGameSyncPts.toLocaleString()} pts` : ''}`;
+    const ptsTitle = `Weekly Track Points: +${(row.pts || 0).toLocaleString()}${row.projectedRemainingPts > 0 ? ` (+${row.projectedRemainingPts.toLocaleString()} proj.)` : ''} | Total: ${(row.cumulativePts || 0).toLocaleString()} pts (Lvl ${row.trackLvl || 0}/${maxLvl})${row.inGameSyncPts ? ` | Synced from SFL: ${row.inGameSyncPts.toLocaleString()} pts` : ''}`;
     const dateRangeStr = getWeekDateRange(row.weekNum);
     const dateRangeHtml = dateRangeStr ? `<span class="roadmap-date-sub" style="font-size:10px; font-weight:700; opacity:0.75; margin-left:auto;">${dateRangeStr}</span>` : '';
     return `<tr class="${isAuction || isFinale ? 'roadmap-highlight-row' : ''}${isDark ? ' dark' : ''}">
@@ -1475,10 +1501,11 @@ export function renderProjectionsView(proj) {
         ${loginBadgeHtml}
         ${trackBadgeHtml}
         ${stackedBadgeHtml}
+        ${liveProjBadgeHtml}
       </td>
-      <td class="roadmap-cell roadmap-cumul-cell">${row.cumulative.toLocaleString()} total</td>
+      <td class="roadmap-cell roadmap-cumul-cell">${row.cumulative.toLocaleString()} total${liveCumulHtml}</td>
       <td class="roadmap-cell roadmap-pts-cell" title="${ptsTitle}">
-        <span class="roadmap-pts-add">+${(row.pts || 0).toLocaleString()}</span>
+        <span class="roadmap-pts-add">+${(row.pts || 0).toLocaleString()}${livePtsProjHtml}</span>
         <span class="roadmap-pts-cumul">${(row.cumulativePts || 0).toLocaleString()} • Lvl ${row.trackLvl || 0}</span>
       </td>
     </tr>`;

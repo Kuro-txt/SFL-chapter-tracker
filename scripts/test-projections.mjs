@@ -548,6 +548,9 @@ console.log('Test 14: Verifying Week-by-Week Roadmap with Track Tickets and Dail
   assert.strictEqual(roadmap[2].type, 'current');
   assert.strictEqual(roadmap[2].taskTix, 40);
   assert.strictEqual(roadmap[2].loginTix, 3);
+  assert.strictEqual(typeof roadmap[2].projectedRemainingTix, 'number');
+  assert.strictEqual(typeof roadmap[2].projectedRemainingPts, 'number');
+  assert.strictEqual(roadmap[2].projectedWeekTotal, roadmap[2].value + roadmap[2].projectedRemainingTix);
   assert.strictEqual(roadmap[2].trackBonus, 100);
   assert.strictEqual(roadmap[2].value, 143);
   assert.strictEqual(roadmap[2].cumulative, 357);

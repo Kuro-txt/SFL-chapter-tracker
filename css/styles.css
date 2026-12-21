@@ -6091,6 +6091,43 @@ body.dark-mode .planner-summary-pts {
   border-color: #D97706 !important;
 }
 
+.roadmap-live-proj-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #0369A1;
+  background: #E0F2FE;
+  border: 1px solid #7DD3FC;
+  white-space: nowrap;
+}
+
+.roadmap-live-proj-sub {
+  font-size: 10px;
+  font-weight: 800;
+  color: #0369A1;
+}
+
+.roadmap-live-proj-pts {
+  font-size: 10px;
+  font-weight: 800;
+  color: #0369A1;
+}
+
+body.dark-mode .roadmap-live-proj-badge {
+  color: #7DD3FC !important;
+  background: rgba(2, 132, 199, 0.25) !important;
+  border-color: #0284C7 !important;
+}
+
+body.dark-mode .roadmap-live-proj-sub,
+body.dark-mode .roadmap-live-proj-pts {
+  color: #7DD3FC !important;
+}
+
 /* ========================================================
    MOBILE RESPONSIVE ADJUSTMENTS FOR PROJECTIONS TAB
    ======================================================== */
