@@ -11,7 +11,6 @@ export const BASELINE_PRICES = {
   "gold": 0.2882,
   "crimstone": 0.6689,
   "obsidian": 15.1,
-  "sunstone": 0.250,
   "oil": 0.015,
   "sand": 0.005,
   "salt": 0.00571184,

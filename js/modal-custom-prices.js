@@ -23,7 +23,6 @@ export const CORE_CUSTOM_PRICE_CATALOG = [
   { key: 'gold', label: 'Gold', category: 'Resources' },
   { key: 'crimstone', label: 'Crimstone', category: 'Resources' },
   { key: 'obsidian', label: 'Obsidian', category: 'Resources' },
-  { key: 'sunstone', label: 'Sunstone', category: 'Resources' },
   { key: 'oil', label: 'Oil', category: 'Resources' },
   { key: 'sand', label: 'Sand', category: 'Resources' },
   { key: 'salt', label: 'Salt', category: 'Resources' },
@@ -93,6 +92,7 @@ export const CORE_CUSTOM_PRICE_CATALOG = [
 
 const IGNORED_RECIPE_AND_PRICE_KEYS = new Set([
   'coins', 'coin', 'sfl_coin_rate',
+  'sunstone',
   'oil /1', 'oil 50/3 harvest',
   'chiogga', 'olive founder', 'spaghettti al limone', 'power smothie', 'treasurecrab'
 ]);
