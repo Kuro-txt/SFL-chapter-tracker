@@ -469,7 +469,7 @@ function setSaveButtonsState(btnState) {
     } else {
       btn.disabled = false;
       btn.classList.remove('btn-saving', 'btn-saved');
-      if (textSpan) textSpan.textContent = 'SAVE IN CLOUD';
+      if (textSpan) textSpan.textContent = btn.id === 'saveCloudBtn' ? 'SAVE' : 'SAVE IN CLOUD';
     }
   });
 }
