@@ -6234,6 +6234,107 @@ body.dark-mode .roadmap-live-proj-pts {
    MOBILE RESPONSIVE ADJUSTMENTS FOR PROJECTIONS TAB
    ======================================================== */
 @media (max-width: 640px) {
+  #projectionsModal {
+    padding: 6px !important;
+  }
+  #projectionsModal .modal-content {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 94vh !important;
+    border-radius: 10px !important;
+  }
+  #projectionsModalTitle {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+  #projectionsModalBody {
+    padding: 10px !important;
+    gap: 10px !important;
+    max-height: calc(94vh - 52px) !important;
+    overflow-x: hidden !important;
+  }
+  .projections-container {
+    gap: 10px;
+    min-width: 0;
+  }
+  .projection-metric-card {
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .planner-details,
+  .roadmap-details {
+    padding: 8px !important;
+    min-width: 0;
+  }
+  .planner-card {
+    padding: 10px !important;
+    min-width: 0;
+  }
+  .planner-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .planner-week-switcher {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .planner-week-select {
+    width: 100%;
+    max-width: 100%;
+    font-size: 11px;
+  }
+  .planner-double-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .planner-double-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .planner-double-actions .btn-wood-sm {
+    flex: 1;
+  }
+  .planner-summary-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .planner-summary-sep {
+    display: none;
+  }
+  .bounty-board-top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .bounty-board-stats {
+    gap: 5px;
+  }
+  .bounty-stat-pill {
+    font-size: 10.5px;
+    padding: 3px 7px;
+  }
+  .bounty-board-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .bounty-board-actions .btn-wood-sm {
+    flex: 1;
+  }
+  .roadmap-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .roadmap-th,
+  .roadmap-cell {
+    padding: 5px 6px;
+    font-size: 10.5px;
+  }
   .npc-planner-row {
     display: grid !important;
     grid-template-columns: 28px 1fr auto !important;
@@ -6276,12 +6377,17 @@ body.dark-mode .roadmap-live-proj-pts {
     display: inline-block !important;
   }
   .planner-nav-tabs {
+    flex-direction: column;
     gap: 6px;
   }
   .planner-nav-btn {
-    padding: 6px 10px;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    padding: 8px 10px;
     font-size: 11px;
-    min-width: 140px;
   }
   .scenario-selector {
     gap: 6px;
