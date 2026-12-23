@@ -4368,6 +4368,21 @@ body.dark-mode .boosts-login-sep {
 body.dark-mode .panel-actions-bar {
   border-top-color: #28374d;
 }
+.stat-track-lvl-badge {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #1B5E20;
+  background: #E8F5E9;
+  border: 1px solid #81C784;
+  border-radius: 10px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+body.dark-mode .stat-track-lvl-badge {
+  color: #86EFAC;
+  background: rgba(22, 163, 74, 0.22);
+  border-color: #22C55E;
+}
 
 /* ========================================================
    CHART TAB SWITCHER & TICKET PROJECTIONS DASHBOARD
