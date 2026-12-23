@@ -398,8 +398,8 @@ export function renderLeaderboard() {
         <p class="leaderboard-error-desc">${_leaderboardError}</p>
         ${_leaderboardError.includes('API key is required') ? `
           <div class="leaderboard-key-hint">
-            <p>💡 The Sunflower Land Community API requires a valid API key for live leaderboard data.</p>
-            <button class="btn btn-wood" onclick="document.getElementById('apiKey')?.focus()">🔑 Enter API Key in Header</button>
+            <p>💡 The Sunflower Land Community API requires a valid server API key for live leaderboard data.</p>
+            <button class="btn btn-wood" onclick="loadLeaderboardData(true)">🔄 Try Again</button>
           </div>
         ` : `
           <button class="btn btn-wood" onclick="loadLeaderboardData(true)">🔄 Try Again</button>

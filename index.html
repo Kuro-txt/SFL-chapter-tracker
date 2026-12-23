@@ -208,9 +208,6 @@
         <form onsubmit="return false;" class="input-group" style="margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
           <label for="farmId">FARM ID:</label>
           <input type="text" id="farmId" placeholder="Enter Farm ID" style="width: 145px;" />
-          
-          <label for="apiKey">API KEY:</label>
-          <input type="text" id="apiKey" name="sfl_community_api_key_field" placeholder="Optional Key" autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false" style="width: 110px;" />
 
           <label class="checkbox-label">
             <input type="checkbox" id="vipToggle" onchange="saveAndRecalculate()" style="accent-color: #D2691E; width: 16px; height: 16px;" />
@@ -260,21 +257,16 @@
       </div>
 
       <div class="panel-actions-bar">
-        <button id="fetchDataBtn" onclick="loadTrackerData()" class="btn btn-wood">🌾 FETCH DATA</button>
-        <button id="saveCloudBtn" onclick="saveProgressToCloudKV()" class="btn btn-wood save-cloud-btn" style="display:inline-flex; align-items:center; gap:6px;">
+        <button id="fetchDataBtn" onclick="loadTrackerData()" class="btn btn-wood panel-primary-btn">🌾 FETCH</button>
+        <button id="saveCloudBtn" onclick="saveProgressToCloudKV()" class="btn btn-wood save-cloud-btn panel-primary-btn" style="display:inline-flex; align-items:center; justify-content:center; gap:6px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle; flex-shrink:0;">
             <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
           </svg>
-          <span class="save-cloud-text">SAVE IN CLOUD</span>
+          <span class="save-cloud-text">SAVE</span>
         </button>
-        <button id="itemsBurnedBtn" onclick="openItemsBurnedModal()" class="btn btn-wood" title="View all items burned/consumed throughout the chapter and their SFL cost">🔥 ITEMS BURNED</button>
-        <button id="customPricesBtn" onclick="openCustomPricesModal()" class="btn btn-wood" title="Override SFL resource, crop, fruit, and animal prices locally (enter 0 for free)">
-          💰 CUSTOM PRICES <span id="customPricesCountBadge" class="custom-prices-toolbar-badge" style="display:none;">0</span>
+        <button id="topMenuBtn" type="button" onclick="toggleTopMenuModal()" class="btn btn-wood panel-menu-btn" aria-haspopup="dialog" aria-controls="topMenuModal" aria-expanded="false" title="Open navigation menu">
+          ☰ MENU
         </button>
-        <button id="chapterLogsBtn" onclick="openChapterLogsModal()" class="btn btn-wood">📜 CHAPTER LOGS</button>
-        <button id="guideBtn" onclick="toggleGuideModal()" class="btn btn-wood">📖 GUIDE</button>
-        <button id="projectionsBtn" onclick="openProjectionsModal()" class="btn btn-wood" title="Open Ticket Projections & Weekly Routine Planner">🔮 PROJECTIONS</button>
-        <button id="leaderboardBtn" onclick="openLeaderboardModal()" class="btn btn-wood" title="View Sunflower Land Ticket Leaderboard and search ranks">🏆 LEADERBOARD</button>
       </div>
     </div>
 
@@ -459,6 +451,47 @@
       </div>
       <div class="chart-container" id="weeklyChartContainer">
         <p style="color:#8C7853; font-size:12px; font-weight:bold; text-align:center; padding: 12px 0;">Loading weekly chart data...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP NAVIGATION POP-UP MENU -->
+  <div id="topMenuModal" class="modal top-menu-modal" role="dialog" aria-modal="true" aria-label="Tracker menu">
+    <div class="modal-content top-menu-sheet">
+      <div class="modal-header">
+        <h3 style="font-size: 14px; font-weight: 900; color: #FFF8DC; margin: 0; display: flex; align-items: center; gap: 6px;">
+          <span>☰</span> <span>MENU</span>
+        </h3>
+        <button type="button" onclick="closeTopMenuModal()" class="btn btn-wood" style="padding: 4px 10px; font-size: 11px;">✕ CLOSE</button>
+      </div>
+      <div class="modal-body top-menu-body">
+        <div class="top-menu-grid">
+          <button id="projectionsBtn" type="button" onclick="openFromTopMenu('projections')" class="btn btn-wood top-menu-item">
+            <span class="top-menu-icon">🔮</span>
+            <span class="top-menu-label">Projections</span>
+          </button>
+          <button id="leaderboardBtn" type="button" onclick="openFromTopMenu('leaderboard')" class="btn btn-wood top-menu-item">
+            <span class="top-menu-icon">🏆</span>
+            <span class="top-menu-label">Leaderboard</span>
+          </button>
+          <button id="itemsBurnedBtn" type="button" onclick="openFromTopMenu('itemsBurned')" class="btn btn-wood top-menu-item">
+            <span class="top-menu-icon">🔥</span>
+            <span class="top-menu-label">Items Burned</span>
+          </button>
+          <button id="customPricesBtn" type="button" onclick="openFromTopMenu('customPrices')" class="btn btn-wood top-menu-item">
+            <span class="top-menu-icon">💰</span>
+            <span class="top-menu-label">Custom Prices</span>
+            <span id="customPricesCountBadge" class="custom-prices-toolbar-badge" style="display:none;">0</span>
+          </button>
+          <button id="chapterLogsBtn" type="button" onclick="openFromTopMenu('chapterLogs')" class="btn btn-wood top-menu-item">
+            <span class="top-menu-icon">📜</span>
+            <span class="top-menu-label">Chapter Logs</span>
+          </button>
+          <button id="guideBtn" type="button" onclick="openFromTopMenu('guide')" class="btn btn-wood top-menu-item">
+            <span class="top-menu-icon">📖</span>
+            <span class="top-menu-label">Guide</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>

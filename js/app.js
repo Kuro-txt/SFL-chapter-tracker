@@ -197,6 +197,46 @@ window.switchGateTab = switchGateTab;
 window.handleGateRegister = handleGateRegister;
 window.handleGateLogin = handleGateLogin;
 window.toggleGuideModal = toggleGuideModal;
+window.openTopMenuModal = () => {
+  const modal = document.getElementById('topMenuModal');
+  const btn = document.getElementById('topMenuBtn');
+  if (!modal) return;
+  if (typeof modal.addEventListener === 'function' && !modal.dataset?.backdropBound) {
+    if (modal.dataset) modal.dataset.backdropBound = '1';
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) window.closeTopMenuModal();
+    });
+  }
+  modal.classList.add('show');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+};
+window.closeTopMenuModal = () => {
+  const modal = document.getElementById('topMenuModal');
+  const btn = document.getElementById('topMenuBtn');
+  if (modal) modal.classList.remove('show');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+};
+window.toggleTopMenuModal = () => {
+  const modal = document.getElementById('topMenuModal');
+  if (!modal) return;
+  if (modal.classList.contains('show')) {
+    window.closeTopMenuModal();
+  } else {
+    window.openTopMenuModal();
+  }
+};
+window.openFromTopMenu = (action) => {
+  window.closeTopMenuModal();
+  switch (action) {
+    case 'projections': return openProjectionsModal();
+    case 'leaderboard': return openLeaderboardModal();
+    case 'itemsBurned': return openItemsBurnedModal();
+    case 'customPrices': return openCustomPricesModal();
+    case 'chapterLogs': return openChapterLogsModal();
+    case 'guide': return toggleGuideModal();
+    default: return undefined;
+  }
+};
 window.updateChapterCountdown = updateChapterCountdown;
 window.openCategorySummaryModal = openCategorySummaryModal;
 window.closeCategorySummaryModal = closeCategorySummaryModal;
