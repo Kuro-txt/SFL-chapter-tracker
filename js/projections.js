@@ -332,6 +332,7 @@ let _customPace = 0;
 let _plannerSelectedWeek = 'template'; // 'template' | number (e.g. 8, 12)
 let _plannerSectionTab = 'deliveries'; // 'deliveries' | 'bounties' | 'chores'
 let _plannerExpanded = true;
+let _currentPaceWeek = null; // null = latest completed week, or 1..12
 let _lastProjectionInput = null;
 
 // ---------------------------------------------------------------------------
@@ -709,10 +710,10 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
   const effectiveTotalTrack = isTrackEnabled ? Math.max(actualTrackTix, plannedTrackTix) : actualTrackTix;
   const pendingTrackTix = Math.max(0, effectiveTotalTrack - actualTrackTix);
 
-  // Previous completed week breakdown for Current Pace (read-only from displayItems)
-  let currentPaceSource = null;
+  // Completed weeks available for Current Pace (read-only from displayItems)
+  const currentPaceAvailableWeeks = [];
   const searchEndIdx = currentIndex > 0 ? currentIndex - 1 : (currentIndex === -1 ? displayItems.length - 1 : -1);
-  for (let i = searchEndIdx; i >= 0; i--) {
+  for (let i = 0; i <= searchEndIdx; i++) {
     const candidate = displayItems[i];
     if (!candidate || (!candidate.hasData && !(candidate.tickets > 0))) continue;
     const prevDeliv = Math.max(0, Number(candidate.delivTix) || 0);
@@ -720,7 +721,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     const prevChores = Math.max(0, Number(candidate.choreTix) || 0);
     if (prevDeliv + prevBounties + prevChores > 0) {
       const prevLogin = 7;
-      currentPaceSource = {
+      currentPaceAvailableWeeks.push({
         weekNum: i + 1,
         label: candidate.label || `W${i + 1}`,
         delivTix: prevDeliv,
@@ -733,9 +734,16 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
           bountiesTix: prevBounties,
           choresTix: prevChores
         })
-      };
-      break;
+      });
     }
+  }
+
+  let currentPaceSource = null;
+  if (currentPaceAvailableWeeks.length > 0) {
+    const matchedWeek = _currentPaceWeek !== null
+      ? currentPaceAvailableWeeks.find(w => w.weekNum === _currentPaceWeek)
+      : null;
+    currentPaceSource = matchedWeek || currentPaceAvailableWeeks[currentPaceAvailableWeeks.length - 1];
   }
 
   function getCurrentPaceForWeek(weekNum) {
@@ -1049,6 +1057,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     activePace,
     activePacePts,
     currentPaceSource,
+    currentPaceAvailableWeeks,
     customPace: _customPace,
     goalDate: estimateGoalDate(activePace),
     roadmap: buildRoadmap(activePace, activePacePts, isPlannedMode),
@@ -1076,6 +1085,12 @@ export function setProjectionScenario(mode, customValue) {
       _customPace = parsed;
     }
   }
+  reRenderProjections();
+}
+
+export function setCurrentPaceWeek(weekVal) {
+  const parsed = parseInt(weekVal, 10);
+  _currentPaceWeek = (!isNaN(parsed) && parsed >= 1 && parsed <= TOTAL_CHAPTER_WEEKS) ? parsed : null;
   reRenderProjections();
 }
 
@@ -1948,9 +1963,24 @@ export function renderProjectionsView(proj) {
       <span class="scenario-label">Forecast:</span>
       ${scenarioBtn('planned', '📋 Planned Routine', proj.scenarios.planned.pace)}
       ${scenarioBtn('current', '🚀 Current Pace', proj.scenarios.current.pace)}
-      ${activeMode === 'current' && proj.currentPaceSource
-        ? `<span class="scenario-source-note" style="font-size: 11px; font-weight: 700; opacity: 0.85;">Based on ${proj.currentPaceSource.label}: ${proj.currentPaceSource.delivTix} Deliv + ${proj.currentPaceSource.bountiesTix} Bounties + ${proj.currentPaceSource.choresTix} Chores + ${proj.currentPaceSource.loginsTix} Login</span>`
-        : ''}
+      ${activeMode === 'current' && proj.currentPaceAvailableWeeks?.length > 0 ? `
+        <select
+          id="currentPaceWeekSelect"
+          class="planner-week-select${isDark ? ' dark' : ''}"
+          onchange="setCurrentPaceWeek(this.value)"
+          title="Choose which completed week to use as your Current Pace baseline"
+          style="padding: 4px 8px; font-size: 11px;"
+        >
+          ${proj.currentPaceAvailableWeeks.slice().reverse().map(wk => {
+            const isSel = proj.currentPaceSource && wk.weekNum === proj.currentPaceSource.weekNum;
+            const dateRange = getWeekDateRange(wk.weekNum);
+            return `<option value="${wk.weekNum}" ${isSel ? 'selected' : ''}>${wk.label}${dateRange ? ` (${dateRange})` : ''} — ${wk.totalWeeklyTix} tix</option>`;
+          }).join('')}
+        </select>
+        ${proj.currentPaceSource
+          ? `<span class="scenario-source-note" style="font-size: 11px; font-weight: 700; opacity: 0.85;">${proj.currentPaceSource.delivTix} Deliv + ${proj.currentPaceSource.bountiesTix} Bounties + ${proj.currentPaceSource.choresTix} Chores + ${proj.currentPaceSource.loginsTix} Login</span>`
+          : ''}
+      ` : ''}
     </div>
 
     ${goalDateHtml}

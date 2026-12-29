@@ -3,6 +3,7 @@ import { state } from '../js/state.js';
 import { 
   calculateProjections, 
   setProjectionScenario, 
+  setCurrentPaceWeek,
   calculateWeekNpcPlan, 
   CORE_CHAPTER_NPCS, 
   DEFAULT_PLANNER_TEMPLATE,
@@ -1137,7 +1138,28 @@ console.log('Test 25: Verifying Current Pace uses previous completed week comple
   assert.strictEqual(JSON.stringify(items[5]), prevItemBefore, 'Previous week item must not be mutated');
   assert.strictEqual(Object.keys(vaultSnapshot).length, 2, 'Vault object must not be mutated');
 
-  // Restore planned scenario
+  // Test switching Current Pace baseline to an earlier completed week (W4)
+  items[3] = {
+    ...items[3],
+    hasData: true,
+    delivTix: 120,
+    bountyTix: 300,
+    animalBountyTix: 50,
+    choreTix: 10,
+    tickets: 480
+  };
+  setCurrentPaceWeek(4);
+  const projW4 = calculateProjections(items, items[6].mondayKey, 5000, 12, {
+    trackTickets: 100,
+    loginTickets: 42,
+    chapterPoints: 1000
+  });
+  assert.strictEqual(projW4.currentPaceSource.weekNum, 4);
+  assert.strictEqual(projW4.scenarios.current.pace, 487, '120 + 350 + 10 + 7 = 487');
+  assert.strictEqual(projW4.currentPaceAvailableWeeks.length, 2, 'Should list W4 and W6');
+
+  // Reset selector & scenario
+  setCurrentPaceWeek(null);
   setProjectionScenario('planned');
   console.log('✅ TEST 25 PASSED: Current Pace previous-week breakdown, Week 9 rule & read-only safety verified.\n');
 }
