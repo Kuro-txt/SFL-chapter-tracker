@@ -589,7 +589,7 @@ async function renderFlexCardCanvas(data) {
   ctx.textBaseline = 'middle';
   ctx.font = '800 13px "Fredoka", sans-serif';
   ctx.fillStyle = theme.footerText;
-  ctx.fillText('SUN-FORGE  •  SUNFLOWER LAND CHAPTER PROGRESS  •  NO NAME / FARM ID', CARD_WIDTH / 2, footerLineY + 22);
+  ctx.fillText('SUN-FORGE  •  SUNFLOWER LAND CHAPTER PROGRESS', CARD_WIDTH / 2, footerLineY + 22);
 
   return canvas;
 }
