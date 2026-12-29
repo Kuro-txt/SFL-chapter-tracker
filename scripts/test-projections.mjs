@@ -3,7 +3,6 @@ import { state } from '../js/state.js';
 import { 
   calculateProjections, 
   setProjectionScenario, 
-  setCurrentPaceWeek,
   calculateWeekNpcPlan, 
   CORE_CHAPTER_NPCS, 
   DEFAULT_PLANNER_TEMPLATE,
@@ -1076,18 +1075,27 @@ console.log('Test 24: Verifying Ticket Projections pop-up modal open, close & to
 }
 
 // ---------------------------------------------------------------------------
-// Test 25: Current Pace Uses Previous Completed Week Breakdown (Read-Only)
+// Test 25: Current Pace Uses Average of All Completed Weeks (Read-Only)
 // ---------------------------------------------------------------------------
-console.log('Test 25: Verifying Current Pace uses previous completed week completed tasks...');
+console.log('Test 25: Verifying Current Pace averages all completed weeks...');
 {
   const items = buildMockDisplayItems(6, 0, 40);
-  // Week 6 (index 5) is the previous completed week before Live Week 7 (index 6)
+  // Two completed weeks: W4 & W6
+  items[3] = {
+    ...items[3],
+    hasData: true,
+    delivTix: 120,
+    bountyTix: 300,
+    animalBountyTix: 60,
+    choreTix: 9,
+    tickets: 489
+  };
   items[5] = {
     ...items[5],
     hasData: true,
     delivTix: 200,
-    bountyTix: 450,
-    animalBountyTix: 90,
+    bountyTix: 440,
+    animalBountyTix: 100,
     choreTix: 15,
     tickets: 755
   };
@@ -1112,21 +1120,22 @@ console.log('Test 25: Verifying Current Pace uses previous completed week comple
     chapterPoints: 1000
   });
 
+  // Avg of W4 (120, 360, 9) and W6 (200, 540, 15) => (160, 450, 12) + 7 login = 629 tix
   assert.ok(proj.currentPaceSource !== null, 'currentPaceSource must be populated');
-  assert.strictEqual(proj.currentPaceSource.weekNum, 6);
-  assert.strictEqual(proj.currentPaceSource.delivTix, 200);
-  assert.strictEqual(proj.currentPaceSource.bountiesTix, 540);
-  assert.strictEqual(proj.currentPaceSource.choresTix, 15);
+  assert.strictEqual(proj.currentPaceSource.weekCount, 2);
+  assert.strictEqual(proj.currentPaceSource.delivTix, 160);
+  assert.strictEqual(proj.currentPaceSource.bountiesTix, 450);
+  assert.strictEqual(proj.currentPaceSource.choresTix, 12);
   assert.strictEqual(proj.currentPaceSource.loginsTix, 7);
-  assert.strictEqual(proj.scenarios.current.pace, 762, '200 + 540 + 15 + 7 = 762');
-  assert.strictEqual(proj.scenarios.current.pacePts, 3745, '200*5 + 540*5 + 15*3 = 3745');
+  assert.strictEqual(proj.scenarios.current.pace, 629, '160 + 450 + 12 + 7 = 629');
+  assert.strictEqual(proj.scenarios.current.pacePts, 3086, '160*5 + 450*5 + 12*3 = 3086');
 
-  // Week 9 (Auction) zeroes bounties & chores -> 200 + 7 = 207 tix, 1000 pts
+  // Week 9 (Auction) zeroes bounties & chores -> 160 + 7 = 167 tix, 800 pts
   const rowW8 = proj.roadmap.find(r => r.weekNum === 8);
   const rowW9 = proj.roadmap.find(r => r.weekNum === 9);
-  assert.strictEqual(rowW8.value, 762, 'Normal future week uses full previous week pace');
-  assert.strictEqual(rowW9.value, 207, 'Week 9 auction week zeroes bounties & chores in Current Pace');
-  assert.strictEqual(rowW9.pts, 1000, 'Week 9 auction pts = 200 * 5');
+  assert.strictEqual(rowW8.value, 629, 'Normal future week uses full avg pace');
+  assert.strictEqual(rowW9.value, 167, 'Week 9 auction week zeroes bounties & chores in Current Pace');
+  assert.strictEqual(rowW9.pts, 800, 'Week 9 auction pts = 160 * 5');
 
   // Roadmap W9 & W12 cumulative totals must match top Current Pace milestone cards
   assert.strictEqual(rowW9.cumulative, proj.scenarios.current.week9.projected);
@@ -1138,30 +1147,8 @@ console.log('Test 25: Verifying Current Pace uses previous completed week comple
   assert.strictEqual(JSON.stringify(items[5]), prevItemBefore, 'Previous week item must not be mutated');
   assert.strictEqual(Object.keys(vaultSnapshot).length, 2, 'Vault object must not be mutated');
 
-  // Test switching Current Pace baseline to an earlier completed week (W4)
-  items[3] = {
-    ...items[3],
-    hasData: true,
-    delivTix: 120,
-    bountyTix: 300,
-    animalBountyTix: 50,
-    choreTix: 10,
-    tickets: 480
-  };
-  setCurrentPaceWeek(4);
-  const projW4 = calculateProjections(items, items[6].mondayKey, 5000, 12, {
-    trackTickets: 100,
-    loginTickets: 42,
-    chapterPoints: 1000
-  });
-  assert.strictEqual(projW4.currentPaceSource.weekNum, 4);
-  assert.strictEqual(projW4.scenarios.current.pace, 487, '120 + 350 + 10 + 7 = 487');
-  assert.strictEqual(projW4.currentPaceAvailableWeeks.length, 2, 'Should list W4 and W6');
-
-  // Reset selector & scenario
-  setCurrentPaceWeek(null);
   setProjectionScenario('planned');
-  console.log('✅ TEST 25 PASSED: Current Pace previous-week breakdown, Week 9 rule & read-only safety verified.\n');
+  console.log('✅ TEST 25 PASSED: Current Pace multi-week average, Week 9 rule & read-only safety verified.\n');
 }
 
 console.log('🎉 ALL 25 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');

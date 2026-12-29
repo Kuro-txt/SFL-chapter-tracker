@@ -332,7 +332,6 @@ let _customPace = 0;
 let _plannerSelectedWeek = 'template'; // 'template' | number (e.g. 8, 12)
 let _plannerSectionTab = 'deliveries'; // 'deliveries' | 'bounties' | 'chores'
 let _plannerExpanded = true;
-let _currentPaceWeek = null; // null = latest completed week, or 1..12
 let _lastProjectionInput = null;
 
 // ---------------------------------------------------------------------------
@@ -710,40 +709,45 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
   const effectiveTotalTrack = isTrackEnabled ? Math.max(actualTrackTix, plannedTrackTix) : actualTrackTix;
   const pendingTrackTix = Math.max(0, effectiveTotalTrack - actualTrackTix);
 
-  // Completed weeks available for Current Pace (read-only from displayItems)
-  const currentPaceAvailableWeeks = [];
+  // Average across all completed weeks for Current Pace (read-only from displayItems)
+  let currentPaceSource = null;
   const searchEndIdx = currentIndex > 0 ? currentIndex - 1 : (currentIndex === -1 ? displayItems.length - 1 : -1);
+  let sumDeliv = 0;
+  let sumBounties = 0;
+  let sumChores = 0;
+  let completedWeekCount = 0;
   for (let i = 0; i <= searchEndIdx; i++) {
     const candidate = displayItems[i];
     if (!candidate || (!candidate.hasData && !(candidate.tickets > 0))) continue;
-    const prevDeliv = Math.max(0, Number(candidate.delivTix) || 0);
-    const prevBounties = Math.max(0, (Number(candidate.bountyTix) || 0) + (Number(candidate.animalBountyTix) || 0));
-    const prevChores = Math.max(0, Number(candidate.choreTix) || 0);
-    if (prevDeliv + prevBounties + prevChores > 0) {
-      const prevLogin = 7;
-      currentPaceAvailableWeeks.push({
-        weekNum: i + 1,
-        label: candidate.label || `W${i + 1}`,
-        delivTix: prevDeliv,
-        bountiesTix: prevBounties,
-        choresTix: prevChores,
-        loginsTix: prevLogin,
-        totalWeeklyTix: prevDeliv + prevBounties + prevChores + prevLogin,
-        totalWeeklyPts: calculatePointsFromTickets({
-          delivTix: prevDeliv,
-          bountiesTix: prevBounties,
-          choresTix: prevChores
-        })
-      });
+    const wDeliv = Math.max(0, Number(candidate.delivTix) || 0);
+    const wBounties = Math.max(0, (Number(candidate.bountyTix) || 0) + (Number(candidate.animalBountyTix) || 0));
+    const wChores = Math.max(0, Number(candidate.choreTix) || 0);
+    if (wDeliv + wBounties + wChores > 0) {
+      sumDeliv += wDeliv;
+      sumBounties += wBounties;
+      sumChores += wChores;
+      completedWeekCount++;
     }
   }
 
-  let currentPaceSource = null;
-  if (currentPaceAvailableWeeks.length > 0) {
-    const matchedWeek = _currentPaceWeek !== null
-      ? currentPaceAvailableWeeks.find(w => w.weekNum === _currentPaceWeek)
-      : null;
-    currentPaceSource = matchedWeek || currentPaceAvailableWeeks[currentPaceAvailableWeeks.length - 1];
+  if (completedWeekCount > 0) {
+    const avgDeliv = Math.round(sumDeliv / completedWeekCount);
+    const avgBounties = Math.round(sumBounties / completedWeekCount);
+    const avgChores = Math.round(sumChores / completedWeekCount);
+    const prevLogin = 7;
+    currentPaceSource = {
+      weekCount: completedWeekCount,
+      delivTix: avgDeliv,
+      bountiesTix: avgBounties,
+      choresTix: avgChores,
+      loginsTix: prevLogin,
+      totalWeeklyTix: avgDeliv + avgBounties + avgChores + prevLogin,
+      totalWeeklyPts: calculatePointsFromTickets({
+        delivTix: avgDeliv,
+        bountiesTix: avgBounties,
+        choresTix: avgChores
+      })
+    };
   }
 
   function getCurrentPaceForWeek(weekNum) {
@@ -1057,7 +1061,6 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     activePace,
     activePacePts,
     currentPaceSource,
-    currentPaceAvailableWeeks,
     customPace: _customPace,
     goalDate: estimateGoalDate(activePace),
     roadmap: buildRoadmap(activePace, activePacePts, isPlannedMode),
@@ -1085,12 +1088,6 @@ export function setProjectionScenario(mode, customValue) {
       _customPace = parsed;
     }
   }
-  reRenderProjections();
-}
-
-export function setCurrentPaceWeek(weekVal) {
-  const parsed = parseInt(weekVal, 10);
-  _currentPaceWeek = (!isNaN(parsed) && parsed >= 1 && parsed <= TOTAL_CHAPTER_WEEKS) ? parsed : null;
   reRenderProjections();
 }
 
@@ -1963,24 +1960,9 @@ export function renderProjectionsView(proj) {
       <span class="scenario-label">Forecast:</span>
       ${scenarioBtn('planned', '📋 Planned Routine', proj.scenarios.planned.pace)}
       ${scenarioBtn('current', '🚀 Current Pace', proj.scenarios.current.pace)}
-      ${activeMode === 'current' && proj.currentPaceAvailableWeeks?.length > 0 ? `
-        <select
-          id="currentPaceWeekSelect"
-          class="planner-week-select${isDark ? ' dark' : ''}"
-          onchange="setCurrentPaceWeek(this.value)"
-          title="Choose which completed week to use as your Current Pace baseline"
-          style="padding: 4px 8px; font-size: 11px;"
-        >
-          ${proj.currentPaceAvailableWeeks.slice().reverse().map(wk => {
-            const isSel = proj.currentPaceSource && wk.weekNum === proj.currentPaceSource.weekNum;
-            const dateRange = getWeekDateRange(wk.weekNum);
-            return `<option value="${wk.weekNum}" ${isSel ? 'selected' : ''}>${wk.label}${dateRange ? ` (${dateRange})` : ''} — ${wk.totalWeeklyTix} tix</option>`;
-          }).join('')}
-        </select>
-        ${proj.currentPaceSource
-          ? `<span class="scenario-source-note" style="font-size: 11px; font-weight: 700; opacity: 0.85;">${proj.currentPaceSource.delivTix} Deliv + ${proj.currentPaceSource.bountiesTix} Bounties + ${proj.currentPaceSource.choresTix} Chores + ${proj.currentPaceSource.loginsTix} Login</span>`
-          : ''}
-      ` : ''}
+      ${activeMode === 'current' && proj.currentPaceSource
+        ? `<span class="scenario-source-note" style="font-size: 11px; font-weight: 700; opacity: 0.85;">Avg of ${proj.currentPaceSource.weekCount} wk${proj.currentPaceSource.weekCount === 1 ? '' : 's'}: ${proj.currentPaceSource.delivTix} Deliv + ${proj.currentPaceSource.bountiesTix} Bounties + ${proj.currentPaceSource.choresTix} Chores + ${proj.currentPaceSource.loginsTix} Login</span>`
+        : ''}
     </div>
 
     ${goalDateHtml}

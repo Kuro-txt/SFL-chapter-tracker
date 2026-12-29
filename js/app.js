@@ -74,7 +74,6 @@ import {
 } from './leaderboard.js';
 import { 
   setProjectionScenario,
-  setCurrentPaceWeek,
   togglePlannerNpc,
   setPlannerNpcDays,
   togglePlannerDoubleDelivery,
@@ -260,7 +259,6 @@ window.searchLeaderboardRank = searchLeaderboardRank;
 window.clearRankSearch = clearRankSearch;
 window.lookupUsernameToFarmId = lookupUsernameToFarmId;
 window.setProjectionScenario = setProjectionScenario;
-window.setCurrentPaceWeek = setCurrentPaceWeek;
 window.togglePlannerNpc = togglePlannerNpc;
 window.setPlannerNpcDays = setPlannerNpcDays;
 window.togglePlannerDoubleDelivery = togglePlannerDoubleDelivery;
