@@ -1082,6 +1082,11 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
 export function setProjectionScenario(mode, customValue) {
   _activeScenario = mode;
+  if (mode === 'current') {
+    _plannerExpanded = false;
+  } else if (mode === 'planned') {
+    _plannerExpanded = true;
+  }
   if (mode === 'custom' && customValue !== undefined && customValue !== null) {
     const parsed = parseFloat(customValue);
     if (!isNaN(parsed) && parsed >= 0) {
