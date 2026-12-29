@@ -709,8 +709,55 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
   const effectiveTotalTrack = isTrackEnabled ? Math.max(actualTrackTix, plannedTrackTix) : actualTrackTix;
   const pendingTrackTix = Math.max(0, effectiveTotalTrack - actualTrackTix);
 
-  const pCurrent = elapsedWeeks > 0 && recurringEarned > 0 ? recurringEarned / elapsedWeeks : 0;
-  const pCurrentPts = elapsedWeeks > 0 && totalPointsEarned > 0 ? totalPointsEarned / elapsedWeeks : 0;
+  // Previous completed week breakdown for Current Pace (read-only from displayItems)
+  let currentPaceSource = null;
+  const searchEndIdx = currentIndex > 0 ? currentIndex - 1 : (currentIndex === -1 ? displayItems.length - 1 : -1);
+  for (let i = searchEndIdx; i >= 0; i--) {
+    const candidate = displayItems[i];
+    if (!candidate || (!candidate.hasData && !(candidate.tickets > 0))) continue;
+    const prevDeliv = Math.max(0, Number(candidate.delivTix) || 0);
+    const prevBounties = Math.max(0, (Number(candidate.bountyTix) || 0) + (Number(candidate.animalBountyTix) || 0));
+    const prevChores = Math.max(0, Number(candidate.choreTix) || 0);
+    if (prevDeliv + prevBounties + prevChores > 0) {
+      const prevLogin = 7;
+      currentPaceSource = {
+        weekNum: i + 1,
+        label: candidate.label || `W${i + 1}`,
+        delivTix: prevDeliv,
+        bountiesTix: prevBounties,
+        choresTix: prevChores,
+        loginsTix: prevLogin,
+        totalWeeklyTix: prevDeliv + prevBounties + prevChores + prevLogin,
+        totalWeeklyPts: calculatePointsFromTickets({
+          delivTix: prevDeliv,
+          bountiesTix: prevBounties,
+          choresTix: prevChores
+        })
+      };
+      break;
+    }
+  }
+
+  function getCurrentPaceForWeek(weekNum) {
+    if (!currentPaceSource) return null;
+    const isAuctionWeek = Number(weekNum) === AUCTION_WEEK;
+    const delivTix = currentPaceSource.delivTix;
+    const bountiesTix = isAuctionWeek ? 0 : currentPaceSource.bountiesTix;
+    const choresTix = isAuctionWeek ? 0 : currentPaceSource.choresTix;
+    const loginsTix = currentPaceSource.loginsTix;
+    return {
+      totalWeeklyTix: delivTix + bountiesTix + choresTix + loginsTix,
+      loginsTix,
+      totalWeeklyPts: calculatePointsFromTickets({ delivTix, bountiesTix, choresTix })
+    };
+  }
+
+  const pCurrent = currentPaceSource
+    ? currentPaceSource.totalWeeklyTix
+    : (elapsedWeeks > 0 && recurringEarned > 0 ? recurringEarned / elapsedWeeks : 0);
+  const pCurrentPts = currentPaceSource
+    ? currentPaceSource.totalWeeklyPts
+    : (elapsedWeeks > 0 && totalPointsEarned > 0 ? totalPointsEarned / elapsedWeeks : 0);
   const safeTargetWeeks = Math.max(1, Math.min(12, parseInt(targetWeeks, 10) || 12));
   const pTarget = targetGoal > 0 && safeTargetWeeks > 0 ? targetGoal / safeTargetWeeks : 0;
   const pCustom = _customPace > 0 ? _customPace : (pPlanned > 0 ? pPlanned : pCurrent);
@@ -739,12 +786,12 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     return { projected, gapVsGoal, dailyRequired, projectedPoints, trackProgress };
   }
 
-  function buildPlannedMilestone(milestoneWeek, milestoneGoal) {
+  function buildMilestoneFromWeekFn(milestoneWeek, milestoneGoal, getWeekFn) {
     let projected = totalEarned + pendingTrackTix;
     let projectedPoints = totalPointsEarned;
 
     if (activeWeekNum <= milestoneWeek) {
-      const curPlan = calculateWeekNpcPlan(activeWeekNum, template, overrides, vipBonus, boostCount);
+      const curPlan = getWeekFn(activeWeekNum);
       const totalDaysInCurWeek = activeWeekNum === 1 ? 8 : 7;
       const remainingDaysInWeek = Math.max(0, totalDaysInCurWeek - daysPassedInWeek);
       const remainingCurWeekTix = Math.round((curPlan.totalWeeklyTix / totalDaysInCurWeek) * remainingDaysInWeek);
@@ -754,7 +801,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     }
 
     for (let w = activeWeekNum + 1; w <= milestoneWeek; w++) {
-      const wkPlan = calculateWeekNpcPlan(w, template, overrides, vipBonus, boostCount);
+      const wkPlan = getWeekFn(w);
       projected += wkPlan.totalWeeklyTix;
       projectedPoints += wkPlan.totalWeeklyPts;
     }
@@ -770,8 +817,21 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     return { projected, gapVsGoal, dailyRequired, projectedPoints, trackProgress };
   }
 
+  function buildPlannedMilestone(milestoneWeek, milestoneGoal) {
+    return buildMilestoneFromWeekFn(
+      milestoneWeek,
+      milestoneGoal,
+      (w) => calculateWeekNpcPlan(w, template, overrides, vipBonus, boostCount)
+    );
+  }
+
   const plannedAuctionMilestone = buildPlannedMilestone(AUCTION_WEEK, goalAtAuctionWeek);
-  const currentAuctionMilestone = buildMilestone(pCurrent, pCurrentPts, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
+  const currentAuctionMilestone = currentPaceSource
+    ? buildMilestoneFromWeekFn(AUCTION_WEEK, goalAtAuctionWeek, getCurrentPaceForWeek)
+    : buildMilestone(pCurrent, pCurrentPts, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
+  const currentWeek12Milestone = currentPaceSource
+    ? buildMilestoneFromWeekFn(TOTAL_CHAPTER_WEEKS, targetGoal, getCurrentPaceForWeek)
+    : buildMilestone(pCurrent, pCurrentPts, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal);
   const targetAuctionMilestone = buildMilestone(pTarget, pTargetPts, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
   const customAuctionMilestone = buildMilestone(pCustom, pCustomPts, AUCTION_WEEK, daysRemainingAuction, goalAtAuctionWeek);
 
@@ -790,7 +850,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
       auctionWeek: currentAuctionMilestone,
       week9: currentAuctionMilestone,
       week8: currentAuctionMilestone,
-      week12: buildMilestone(pCurrent, pCurrentPts, TOTAL_CHAPTER_WEEKS, daysRemaining12, targetGoal)
+      week12: currentWeek12Milestone
     },
     target: {
       pace: pTarget,
@@ -854,7 +914,9 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     return Array.from({ length: TOTAL_CHAPTER_WEEKS }, (_, i) => {
       const weekNum = i + 1;
       const item = displayItems[i];
-      const isPast = item ? (!item.isCurrent && item.hasData) : false;
+      const isPast = item
+        ? (!item.isCurrent && (item.hasData || (currentIndex !== -1 && i < currentIndex)))
+        : false;
       const isCurrent = item ? item.isCurrent : false;
       const actualTasks = item ? (item.tickets || 0) : 0;
 
@@ -889,16 +951,17 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
         cumulativePts = actualChapterPoints > 0 ? actualChapterPoints : trackedCumulPts;
         const trackLvl = getTrackProgressFromPoints(cumulativePts).level;
 
-        // Remaining projection for the live week (matches buildPlannedMilestone)
+        // Remaining projection for the live week (matches top milestone cards)
+        const isCurrentWeekSource = !isPlannedMode && _activeScenario === 'current' && Boolean(currentPaceSource);
         const curPlan = isPlannedMode
           ? calculateWeekNpcPlan(weekNum, template, overrides, vipBonus, boostCount)
-          : null;
+          : (isCurrentWeekSource ? getCurrentPaceForWeek(weekNum) : null);
         const totalDaysInCurWeek = weekNum === 1 ? 8 : 7;
         const remainingDaysInWeek = Math.max(0, totalDaysInCurWeek - daysPassedInWeek);
-        const projectedRemainingTix = isPlannedMode
+        const projectedRemainingTix = curPlan
           ? Math.round((curPlan.totalWeeklyTix / totalDaysInCurWeek) * remainingDaysInWeek)
           : Math.round((pace / totalDaysInCurWeek) * remainingDaysInWeek);
-        const projectedRemainingPts = isPlannedMode
+        const projectedRemainingPts = curPlan
           ? Math.round((curPlan.totalWeeklyPts / totalDaysInCurWeek) * remainingDaysInWeek)
           : Math.round((pacePts / totalDaysInCurWeek) * remainingDaysInWeek);
 
@@ -927,20 +990,21 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
 
         return liveRow;
       } else {
+        const isCurrentWeekSource = !isPlannedMode && _activeScenario === 'current' && Boolean(currentPaceSource);
         const weekPlan = isPlannedMode
           ? calculateWeekNpcPlan(weekNum, template, overrides, vipBonus, boostCount)
-          : null;
-        const weekTix = isPlannedMode
+          : (isCurrentWeekSource ? getCurrentPaceForWeek(weekNum) : null);
+        const weekTix = weekPlan
           ? weekPlan.totalWeeklyTix
           : Math.round(pace);
-        const loginTix = isPlannedMode
+        const loginTix = weekPlan
           ? weekPlan.loginsTix
           : Math.min(7, Math.round(templatePlan.loginsTix || 7));
         const trackBonus = (weekNum === 1 && (currentIndex === -1 || isPreSeason)) ? effectiveTotalTrack : 0;
         const stackedBonus = (weekNum === 1 && isPlannedMode) ? (weekPlan?.stackedTix || 0) : 0;
         const weekVal = weekTix + trackBonus;
         cumulative += weekVal;
-        const pts = isPlannedMode ? weekPlan.totalWeeklyPts : Math.round(pacePts);
+        const pts = weekPlan ? weekPlan.totalWeeklyPts : Math.round(pacePts);
         cumulativePts += pts;
         const trackLvl = getTrackProgressFromPoints(cumulativePts).level;
         return {
@@ -984,6 +1048,7 @@ export function calculateProjections(displayItems, currentMondayKey, targetGoal,
     activeScenario: _activeScenario,
     activePace,
     activePacePts,
+    currentPaceSource,
     customPace: _customPace,
     goalDate: estimateGoalDate(activePace),
     roadmap: buildRoadmap(activePace, activePacePts, isPlannedMode),
@@ -1413,7 +1478,8 @@ export function renderProjectionsView(proj) {
     return `<span class="proj-gap-badge proj-gap-even${dark ? ' dark' : ''}">On Target ✓</span>`;
   }
 
-  const active = proj.scenarios.planned || proj.scenarios[proj.activeScenario];
+  const activeMode = proj.activeScenario === 'current' ? 'current' : 'planned';
+  const active = proj.scenarios[activeMode] || proj.scenarios.planned;
   const wAuction = active.auctionWeek || active.week9 || active.week8;
   const w12 = active.week12;
   const pace = active.pace;
@@ -1880,7 +1946,11 @@ export function renderProjectionsView(proj) {
 
     <div class="scenario-selector${isDark ? ' dark' : ''}">
       <span class="scenario-label">Forecast:</span>
-      <span class="scenario-pill active${isDark ? ' dark' : ''}" style="cursor: default;">📋 Planned Routine${proj.scenarios.planned.pace > 0 ? ` (${Math.round(proj.scenarios.planned.pace)}/wk)` : ''}</span>
+      ${scenarioBtn('planned', '📋 Planned Routine', proj.scenarios.planned.pace)}
+      ${scenarioBtn('current', '🚀 Current Pace', proj.scenarios.current.pace)}
+      ${activeMode === 'current' && proj.currentPaceSource
+        ? `<span class="scenario-source-note" style="font-size: 11px; font-weight: 700; opacity: 0.85;">Based on ${proj.currentPaceSource.label}: ${proj.currentPaceSource.delivTix} Deliv + ${proj.currentPaceSource.bountiesTix} Bounties + ${proj.currentPaceSource.choresTix} Chores + ${proj.currentPaceSource.loginsTix} Login</span>`
+        : ''}
     </div>
 
     ${goalDateHtml}

@@ -519,10 +519,11 @@ console.log('Test 14: Verifying Week-by-Week Roadmap with Track Tickets and Dail
   assert.strictEqual(proj.actualLoginTix, 17);
   assert.strictEqual(proj.actualTrackTix, 100);
   assert.strictEqual(proj.totalEarned, 357, `Expected totalEarned 357, got ${proj.totalEarned}`);
-  const expectedCurrentPace = (240 + 17) / proj.elapsedWeeks;
-  assert.ok(
-    Math.abs(proj.scenarios.current.pace - expectedCurrentPace) < 0.01,
-    `Current Pace must exclude one-time track tickets: expected ${expectedCurrentPace}, got ${proj.scenarios.current.pace}`
+  // Current Pace uses previous completed week (W2: 100 deliv + 7 login = 107), excluding one-time track tickets
+  assert.strictEqual(
+    proj.scenarios.current.pace,
+    107,
+    `Current Pace must match previous completed week (100 + 7 = 107), got ${proj.scenarios.current.pace}`
   );
 
   // Week-by-week roadmap verification
@@ -1073,4 +1074,72 @@ console.log('Test 24: Verifying Ticket Projections pop-up modal open, close & to
   console.log('✅ TEST 24 PASSED: Ticket Projections pop-up modal open, close & toggle verified.\n');
 }
 
-console.log('🎉 ALL 24 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');
+// ---------------------------------------------------------------------------
+// Test 25: Current Pace Uses Previous Completed Week Breakdown (Read-Only)
+// ---------------------------------------------------------------------------
+console.log('Test 25: Verifying Current Pace uses previous completed week completed tasks...');
+{
+  const items = buildMockDisplayItems(6, 0, 40);
+  // Week 6 (index 5) is the previous completed week before Live Week 7 (index 6)
+  items[5] = {
+    ...items[5],
+    hasData: true,
+    delivTix: 200,
+    bountyTix: 450,
+    animalBountyTix: 90,
+    choreTix: 15,
+    tickets: 755
+  };
+  items[6] = {
+    ...items[6],
+    isCurrent: true,
+    hasData: true,
+    delivTix: 20,
+    bountyTix: 20,
+    animalBountyTix: 0,
+    choreTix: 0,
+    tickets: 40
+  };
+  const vaultSnapshot = { username: 'readonly_check', chapterPoints: 1000 };
+  const prevItemBefore = JSON.stringify(items[5]);
+  state.currentVaultData = vaultSnapshot;
+
+  setProjectionScenario('current');
+  const proj = calculateProjections(items, items[6].mondayKey, 5000, 12, {
+    trackTickets: 100,
+    loginTickets: 42,
+    chapterPoints: 1000
+  });
+
+  assert.ok(proj.currentPaceSource !== null, 'currentPaceSource must be populated');
+  assert.strictEqual(proj.currentPaceSource.weekNum, 6);
+  assert.strictEqual(proj.currentPaceSource.delivTix, 200);
+  assert.strictEqual(proj.currentPaceSource.bountiesTix, 540);
+  assert.strictEqual(proj.currentPaceSource.choresTix, 15);
+  assert.strictEqual(proj.currentPaceSource.loginsTix, 7);
+  assert.strictEqual(proj.scenarios.current.pace, 762, '200 + 540 + 15 + 7 = 762');
+  assert.strictEqual(proj.scenarios.current.pacePts, 3745, '200*5 + 540*5 + 15*3 = 3745');
+
+  // Week 9 (Auction) zeroes bounties & chores -> 200 + 7 = 207 tix, 1000 pts
+  const rowW8 = proj.roadmap.find(r => r.weekNum === 8);
+  const rowW9 = proj.roadmap.find(r => r.weekNum === 9);
+  assert.strictEqual(rowW8.value, 762, 'Normal future week uses full previous week pace');
+  assert.strictEqual(rowW9.value, 207, 'Week 9 auction week zeroes bounties & chores in Current Pace');
+  assert.strictEqual(rowW9.pts, 1000, 'Week 9 auction pts = 200 * 5');
+
+  // Roadmap W9 & W12 cumulative totals must match top Current Pace milestone cards
+  assert.strictEqual(rowW9.cumulative, proj.scenarios.current.week9.projected);
+  assert.strictEqual(rowW9.cumulativePts, proj.scenarios.current.week9.projectedPoints);
+  assert.strictEqual(proj.roadmap[11].cumulative, proj.scenarios.current.week12.projected);
+  assert.strictEqual(proj.roadmap[11].cumulativePts, proj.scenarios.current.week12.projectedPoints);
+
+  // Strict zero mutation
+  assert.strictEqual(JSON.stringify(items[5]), prevItemBefore, 'Previous week item must not be mutated');
+  assert.strictEqual(Object.keys(vaultSnapshot).length, 2, 'Vault object must not be mutated');
+
+  // Restore planned scenario
+  setProjectionScenario('planned');
+  console.log('✅ TEST 25 PASSED: Current Pace previous-week breakdown, Week 9 rule & read-only safety verified.\n');
+}
+
+console.log('🎉 ALL 25 TICKET PROJECTION & NPC PLANNER TESTS PASSED WITH 100% SUCCESS! 🚀');
