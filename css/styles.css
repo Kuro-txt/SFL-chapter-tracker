@@ -4431,6 +4431,41 @@ body.dark-mode .stat-track-lvl-badge {
   box-shadow: 0 2px 0px rgba(0, 0, 0, 0.25);
 }
 
+.flex-card-btn {
+  background: linear-gradient(180deg, #FFFDF2 0%, #FFE8A3 100%);
+  border-color: #D97706;
+  color: #78350F;
+}
+
+.flex-card-btn:hover {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FDE68A 100%);
+  border-color: #B45309;
+  color: #451A03;
+}
+
+.flex-card-btn.copied {
+  background: #DCFCE7 !important;
+  border-color: #16A34A !important;
+  color: #166534 !important;
+}
+
+body.dark-mode .flex-card-btn {
+  background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%) !important;
+  border-color: #F59E0B !important;
+  color: #FDE68A !important;
+}
+
+body.dark-mode .flex-card-btn:hover {
+  border-color: #FBBF24 !important;
+  color: #FEF08A !important;
+}
+
+body.dark-mode .flex-card-btn.copied {
+  background: rgba(22, 163, 74, 0.25) !important;
+  border-color: #4ADE80 !important;
+  color: #86EFAC !important;
+}
+
 /* Projections Container */
 .projections-container {
   width: 100%;

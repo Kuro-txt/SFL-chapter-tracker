@@ -154,6 +154,7 @@ const targetedIds = [
   'categorySummaryBody', 'columnHistoryModal', 'columnHistoryTitle',
   'guideModal', 'itemsBurnedModal', 'btnViewGrid', 'btnViewCompact',
   'projectionsBtn', 'projectionsModal', 'projectionsModalBody', 'weeklyProjectionsContainer',
+  'flexCardBtn',
   'statTotalTickets', 'statTotalCost', 'statTotalRatio',
   'saveCloudBtn', 'modalSaveCloudBtn',
   'customPricesModal', 'customPricesSearchInput', 'customPricesOverridesOnly',

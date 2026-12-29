@@ -106,6 +106,7 @@ import {
 } from './projections.js';
 import { state, checkAndAutoClaimDailyLogin, handleDailyLoginToggle, recomputeCoinCosts, applyCustomPricesToItems, getTaxPercent } from './state.js';
 import { calculateTrackTickets, updateTrackLevelBadge } from './chapter-tracks.js';
+import { copyFlexCardToClipboard, downloadFlexCard } from './flex-card.js';
 
 // ==========================================
 // THEME MANAGER (Dark / Light Mode)
@@ -197,6 +198,8 @@ window.switchGateTab = switchGateTab;
 window.handleGateRegister = handleGateRegister;
 window.handleGateLogin = handleGateLogin;
 window.toggleGuideModal = toggleGuideModal;
+window.copyFlexCardToClipboard = copyFlexCardToClipboard;
+window.downloadFlexCard = downloadFlexCard;
 window.openTopMenuModal = () => {
   const modal = document.getElementById('topMenuModal');
   const btn = document.getElementById('topMenuBtn');
