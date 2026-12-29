@@ -318,7 +318,7 @@ export function renderItemsBurnedList() {
   const allItems = aggregateBurnedItems();
 
   const searchKeyword = (document.getElementById('itemsSearchInput')?.value || '').toLowerCase().trim();
-  const statusFilter = document.getElementById('itemsStatusFilter')?.value || 'completed';
+  const statusFilter = 'completed';
   const sortSelect = document.getElementById('itemsSortSelect')?.value || 'cost_desc';
 
   const isCompletedFilter = statusFilter === 'completed';

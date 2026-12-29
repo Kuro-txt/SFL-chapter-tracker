@@ -720,11 +720,6 @@
         <!-- FILTER & CONTROLS ROW -->
         <div class="items-filter-bar">
           <input type="text" id="itemsSearchInput" placeholder="🔍 Search items (e.g. Zucchini, Egg, Pie)..." oninput="renderItemsBurnedList()" />
-          <select id="itemsStatusFilter" onchange="renderItemsBurnedList()">
-            <option value="all">📋 All (Burned + Pending)</option>
-            <option value="completed" selected>🔥 Burned Only (Completed)</option>
-            <option value="active">⏳ Pending Only (Active Board)</option>
-          </select>
           <select id="itemsSortSelect" onchange="renderItemsBurnedList()">
             <option value="cost_desc">💰 Highest Total Cost</option>
             <option value="qty_desc">📦 Highest Quantity</option>
