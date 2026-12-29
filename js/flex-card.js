@@ -1,79 +1,122 @@
 /**
  * flex-card.js — Native Canvas Flex Share Card Generator
- * Renders Total Tickets, Rank, Track Level, Vault Cost, Avg/Tix, and the
- * Weekly Progression SVG chart into a crisp 2x PNG card and copies it to clipboard.
+ * Renders Total Tickets, Rank, Track Level, Vault Cost, Avg/Tix, category breakdown,
+ * and the Weekly Progression SVG chart into a crisp 2x Discord-ready PNG card.
  * Intentionally excludes username and Farm ID for privacy.
  */
 
-const CARD_WIDTH = 1080;
-const CARD_PADDING = 32;
+const CARD_WIDTH = 1120;
+const CARD_PADDING = 36;
 const DPR = 2;
 
 const THEMES = {
   light: {
-    outerBg: '#3b5323',
-    outerDotA: '#4d6b2c',
-    outerDotB: '#2d401a',
-    headerTop: '#8B5A2B',
-    headerBottom: '#5C4033',
-    headerBorder: '#3E2723',
-    headerShadow: '#271813',
+    bgTop: '#2E4A1C',
+    bgMid: '#3B5E24',
+    bgBot: '#1E3311',
+    dotColor: 'rgba(182, 224, 114, 0.14)',
+    glowA: 'rgba(255, 224, 102, 0.22)',
+    glowB: 'rgba(134, 239, 172, 0.14)',
+    frameBorder: '#EEDC82',
+    frameOuter: '#1A2B0E',
+    headerTop: '#9A6533',
+    headerBottom: '#5A3A24',
+    headerBorder: '#3A2112',
+    headerSheen: 'rgba(255, 245, 200, 0.18)',
     titleText: '#FFF8DC',
-    subtitleText: '#EEDC82',
+    subtitleText: '#FDE68A',
     panelBg: '#FDF5E6',
     panelBorder: '#8B5A2B',
-    panelShadow: '#5C4033',
-    cardBg: '#FFF8DC',
-    cardBorder: '#8B5A2B',
-    cardShadow: '#5C4033',
-    mutedText: '#8B5A2B',
+    panelShadow: 'rgba(20, 34, 10, 0.45)',
+    heroTop: '#FFFDF5',
+    heroBottom: '#FFEFC2',
+    heroBorder: '#C98A2C',
+    heroAccent: '#D97706',
+    heroBigText: '#3E2723',
+    tileBg: '#FFFFFF',
+    tileBorder: '#E0C090',
+    labelColor: '#8B5A2B',
     bodyText: '#3E2723',
-    costText: '#8B4513',
-    ratioText: '#2E7D32',
-    rankBg: '#FFF3E0',
-    rankBorder: '#FFB74D',
-    rankText: '#E65100',
-    trackBg: '#E8F5E9',
-    trackBorder: '#81C784',
-    trackText: '#1B5E20',
-    chartBg: '#FFFDF7',
-    chartBorder: '#D2B48C',
-    footerText: '#8C7853'
+    costAccent: '#D97706',
+    costText: '#92400E',
+    ratioAccent: '#16A34A',
+    ratioText: '#166534',
+    rankBg: '#FFF1D6',
+    rankBorder: '#F59E0B',
+    rankText: '#B45309',
+    trackBg: '#DCFCE7',
+    trackBorder: '#22C55E',
+    trackText: '#166534',
+    chipBg: '#F6E8CC',
+    chipBorder: '#D4B07A',
+    chipText: '#5C4033',
+    chartBg: '#FFFDF9',
+    chartBorder: '#D9B98B',
+    legendDone: '#4CAF50',
+    legendCur: '#D2691E',
+    legendTarget: '#7B1FA2',
+    legendPace: '#00838F',
+    divider: 'rgba(255, 248, 220, 0.2)',
+    footerText: '#FDE68A'
   },
   dark: {
-    outerBg: '#0B1120',
-    outerDotA: '#131C31',
-    outerDotB: '#080D18',
+    bgTop: '#070B14',
+    bgMid: '#0D1528',
+    bgBot: '#050811',
+    dotColor: 'rgba(56, 189, 248, 0.08)',
+    glowA: 'rgba(56, 189, 248, 0.22)',
+    glowB: 'rgba(168, 85, 247, 0.16)',
+    frameBorder: 'rgba(56, 189, 248, 0.55)',
+    frameOuter: '#020617',
     headerTop: '#1E293B',
     headerBottom: '#0F172A',
     headerBorder: '#38BDF8',
-    headerShadow: '#020617',
+    headerSheen: 'rgba(125, 211, 252, 0.12)',
     titleText: '#F8FAFC',
     subtitleText: '#7DD3FC',
-    panelBg: '#131B26',
-    panelBorder: '#28374D',
-    panelShadow: '#090E16',
-    cardBg: '#0F172A',
-    cardBorder: '#38BDF8',
-    cardShadow: '#020617',
-    mutedText: '#94A3B8',
+    panelBg: '#111A2B',
+    panelBorder: '#2A3F5F',
+    panelShadow: 'rgba(0, 0, 0, 0.55)',
+    heroTop: '#17233B',
+    heroBottom: '#0F172A',
+    heroBorder: '#38BDF8',
+    heroAccent: '#38BDF8',
+    heroBigText: '#FFFFFF',
+    tileBg: '#0B1220',
+    tileBorder: '#283B5A',
+    labelColor: '#94A3B8',
     bodyText: '#F1F5F9',
+    costAccent: '#FBBF24',
     costText: '#FDE047',
-    ratioText: '#4ADE80',
-    rankBg: 'rgba(234, 88, 12, 0.22)',
+    ratioAccent: '#4ADE80',
+    ratioText: '#86EFAC',
+    rankBg: 'rgba(249, 115, 22, 0.2)',
     rankBorder: '#FB923C',
     rankText: '#FDBA74',
-    trackBg: 'rgba(22, 163, 74, 0.22)',
-    trackBorder: '#22C55E',
+    trackBg: 'rgba(34, 197, 94, 0.18)',
+    trackBorder: '#4ADE80',
     trackText: '#86EFAC',
-    chartBg: '#0F172A',
-    chartBorder: '#28374D',
-    footerText: '#64748B'
+    chipBg: '#162238',
+    chipBorder: '#2D4366',
+    chipText: '#CBD5E1',
+    chartBg: '#0B1220',
+    chartBorder: '#263956',
+    legendDone: '#4ADE80',
+    legendCur: '#FB923C',
+    legendTarget: '#C084FC',
+    legendPace: '#38BDF8',
+    divider: 'rgba(148, 163, 184, 0.22)',
+    footerText: '#94A3B8'
   }
 };
 
 function cleanText(raw, fallback = '') {
   return String(raw || fallback).replace(/\s+/g, ' ').trim();
+}
+
+function parseLeadingInt(raw) {
+  const m = String(raw || '').match(/(\d[\d,]*)\s*Tix/i);
+  return m ? m[1] : null;
 }
 
 /**
@@ -89,6 +132,7 @@ export function buildFlexCardData(doc = typeof document !== 'undefined' ? docume
       avgRatioText: '0.000 SFL / Tix',
       rankText: '',
       trackLevelText: '',
+      breakdown: [],
       svgElement: null
     };
   }
@@ -109,6 +153,21 @@ export function buildFlexCardData(doc = typeof document !== 'undefined' ? docume
   const trackHidden = trackBadgeEl?.style?.display === 'none';
   const trackLevelText = (!trackHidden && rawTrackBadge) ? rawTrackBadge : '';
 
+  const breakdownDefs = [
+    { id: 'tipTotalDeliv', label: 'Deliveries', icon: '📦' },
+    { id: 'tipTotalBounty', label: 'Bounties', icon: '📜' },
+    { id: 'tipTotalAnimalBounty', label: 'Animals', icon: '🐄' },
+    { id: 'tipTotalChore', label: 'Chores', icon: '🧹' },
+    { id: 'tipTotalTrack', label: 'Track', icon: '🛤️' },
+    { id: 'tipTotalLogin', label: 'Login', icon: '🎁' }
+  ];
+  const breakdown = breakdownDefs
+    .map(def => {
+      const val = parseLeadingInt(doc.getElementById(def.id)?.textContent);
+      return val && val !== '0' ? { ...def, value: val } : null;
+    })
+    .filter(Boolean);
+
   const svgElement = doc.querySelector('#weeklyChartContainer svg');
 
   return {
@@ -119,6 +178,7 @@ export function buildFlexCardData(doc = typeof document !== 'undefined' ? docume
     avgRatioText,
     rankText,
     trackLevelText,
+    breakdown,
     svgElement
   };
 }
@@ -173,7 +233,19 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawPill(ctx, text, x, y, { bg, border, color, font = '900 16px "Fredoka", sans-serif', padX = 14, height = 34 }) {
+function drawCardShadow(ctx, x, y, w, h, r, shadowColor, offsetY = 8, blur = 20) {
+  ctx.save();
+  ctx.shadowColor = shadowColor;
+  ctx.shadowBlur = blur;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = offsetY;
+  drawRoundedRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = shadowColor;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawPill(ctx, text, x, y, { bg, border, color, font = '900 14px "Fredoka", sans-serif', padX = 13, height = 30 }) {
   ctx.save();
   ctx.font = font;
   const textW = ctx.measureText(text).width;
@@ -219,17 +291,18 @@ async function renderFlexCardCanvas(data) {
 
   const theme = data.isDark ? THEMES.dark : THEMES.light;
   const innerWidth = CARD_WIDTH - CARD_PADDING * 2;
-  const chartBoxW = innerWidth - 40;
+  const chartInnerPad = 20;
+  const chartBoxW = innerWidth - chartInnerPad * 2;
   const chartScale = chartBoxW / serialized.width;
   const chartDrawH = Math.round(serialized.height * chartScale);
 
-  const headerH = 82;
-  const heroH = 118;
-  const chartPadY = 20;
-  const chartHeaderH = 38;
-  const chartSectionH = chartHeaderH + chartDrawH + chartPadY * 2;
+  const hasBreakdown = data.breakdown && data.breakdown.length > 0;
+  const headerH = 84;
+  const heroH = hasBreakdown ? 186 : 138;
+  const chartHeaderH = 44;
+  const chartSectionH = chartHeaderH + chartDrawH + 34;
   const footerH = 38;
-  const totalHeight = CARD_PADDING + headerH + 18 + heroH + 18 + chartSectionH + 14 + footerH + CARD_PADDING;
+  const totalHeight = CARD_PADDING + headerH + 20 + heroH + 20 + chartSectionH + 18 + footerH + CARD_PADDING;
 
   const canvas = document.createElement('canvas');
   canvas.width = CARD_WIDTH * DPR;
@@ -237,148 +310,263 @@ async function renderFlexCardCanvas(data) {
   const ctx = canvas.getContext('2d');
   ctx.scale(DPR, DPR);
 
-  // Outer dotted background
-  ctx.fillStyle = theme.outerBg;
+  // 1. Rich Atmospheric Background
+  const bgGrad = ctx.createLinearGradient(0, 0, CARD_WIDTH, totalHeight);
+  bgGrad.addColorStop(0, theme.bgTop);
+  bgGrad.addColorStop(0.5, theme.bgMid);
+  bgGrad.addColorStop(1, theme.bgBot);
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, CARD_WIDTH, totalHeight);
-  for (let gx = 0; gx < CARD_WIDTH; gx += 30) {
-    for (let gy = 0; gy < totalHeight; gy += 30) {
-      ctx.fillStyle = theme.outerDotA;
+
+  // Subtle dot grid
+  ctx.fillStyle = theme.dotColor;
+  for (let gx = 16; gx < CARD_WIDTH; gx += 28) {
+    for (let gy = 16; gy < totalHeight; gy += 28) {
       ctx.beginPath();
-      ctx.arc(gx + 6, gy + 6, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = theme.outerDotB;
-      ctx.beginPath();
-      ctx.arc(gx + 21, gy + 21, 3.5, 0, Math.PI * 2);
+      ctx.arc(gx, gy, 2.1, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // 1. Header Banner
+  // Soft ambient corner glows
+  const glow1 = ctx.createRadialGradient(CARD_WIDTH * 0.16, 170, 20, CARD_WIDTH * 0.16, 170, 360);
+  glow1.addColorStop(0, theme.glowA);
+  glow1.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow1;
+  ctx.fillRect(0, 0, CARD_WIDTH, totalHeight);
+
+  const glow2 = ctx.createRadialGradient(CARD_WIDTH * 0.86, totalHeight * 0.72, 20, CARD_WIDTH * 0.86, totalHeight * 0.72, 380);
+  glow2.addColorStop(0, theme.glowB);
+  glow2.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow2;
+  ctx.fillRect(0, 0, CARD_WIDTH, totalHeight);
+
+  // Subtle outer frame border
+  drawRoundedRect(ctx, 12, 12, CARD_WIDTH - 24, totalHeight - 24, 22);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = theme.frameBorder;
+  ctx.stroke();
+
+  // 2. Header Banner
   const hx = CARD_PADDING;
   const hy = CARD_PADDING;
-  drawRoundedRect(ctx, hx, hy + 6, innerWidth, headerH, 14);
-  ctx.fillStyle = theme.headerShadow;
-  ctx.fill();
+  drawCardShadow(ctx, hx, hy, innerWidth, headerH, 16, theme.panelShadow, 8, 18);
 
   const headerGrad = ctx.createLinearGradient(0, hy, 0, hy + headerH);
   headerGrad.addColorStop(0, theme.headerTop);
   headerGrad.addColorStop(1, theme.headerBottom);
-  drawRoundedRect(ctx, hx, hy, innerWidth, headerH, 14);
+  drawRoundedRect(ctx, hx, hy, innerWidth, headerH, 16);
   ctx.fillStyle = headerGrad;
   ctx.fill();
-  ctx.lineWidth = 4;
+
+  // Top glossy sheen inside header
+  drawRoundedRect(ctx, hx + 4, hy + 4, innerWidth - 8, 28, 12);
+  ctx.fillStyle = theme.headerSheen;
+  ctx.fill();
+
+  drawRoundedRect(ctx, hx, hy, innerWidth, headerH, 16);
+  ctx.lineWidth = 3.5;
   ctx.strokeStyle = theme.headerBorder;
   ctx.stroke();
 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.font = '900 30px "Fredoka", sans-serif';
+  ctx.font = '900 32px "Fredoka", sans-serif';
   ctx.fillStyle = theme.titleText;
-  ctx.fillText('🌻 SUN-FORGE', hx + 24, hy + 34);
+  ctx.fillText('🌻 SUN-FORGE', hx + 26, hy + 34);
 
-  ctx.font = '700 14px "Fredoka", sans-serif';
+  ctx.font = '700 13.5px "Fredoka", sans-serif';
   ctx.fillStyle = theme.subtitleText;
-  ctx.fillText('Sunflower Land Chapter Progress', hx + 26, hy + 62);
+  ctx.fillText('SUNFLOWER LAND  •  CHAPTER FLEX CARD', hx + 28, hy + 64);
 
   if (data.chapterLabel) {
     ctx.font = '900 14px "Fredoka", sans-serif';
-    const labelW = ctx.measureText(data.chapterLabel).width + 28;
-    drawPill(ctx, data.chapterLabel, hx + innerWidth - labelW - 22, hy + (headerH - 34) / 2, {
-      bg: data.isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 248, 220, 0.16)',
-      border: data.isDark ? '#38BDF8' : '#EEDC82',
+    const labelW = ctx.measureText(data.chapterLabel).width + 30;
+    drawPill(ctx, data.chapterLabel, hx + innerWidth - labelW - 22, hy + (headerH - 36) / 2, {
+      bg: data.isDark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 248, 220, 0.18)',
+      border: data.isDark ? '#38BDF8' : '#FDE68A',
       color: theme.titleText,
       font: '900 14px "Fredoka", sans-serif',
-      padX: 14,
-      height: 34
+      padX: 15,
+      height: 36
     });
   }
 
-  // 2. Hero Total Tickets Panel
-  const heroY = hy + headerH + 18;
-  drawRoundedRect(ctx, hx, heroY + 6, innerWidth, heroH, 14);
-  ctx.fillStyle = theme.panelShadow;
-  ctx.fill();
+  // 3. Hero Total Tickets Showcase Card
+  const heroY = hy + headerH + 20;
+  drawCardShadow(ctx, hx, heroY, innerWidth, heroH, 18, theme.panelShadow, 10, 22);
 
-  drawRoundedRect(ctx, hx, heroY, innerWidth, heroH, 14);
-  ctx.fillStyle = theme.cardBg;
+  const heroGrad = ctx.createLinearGradient(hx, heroY, hx + innerWidth, heroY + heroH);
+  heroGrad.addColorStop(0, theme.heroTop);
+  heroGrad.addColorStop(1, theme.heroBottom);
+  drawRoundedRect(ctx, hx, heroY, innerWidth, heroH, 18);
+  ctx.fillStyle = heroGrad;
   ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = theme.cardBorder;
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = theme.heroBorder;
   ctx.stroke();
 
+  // Left gold/cyan accent bar
+  drawRoundedRect(ctx, hx + 16, heroY + 20, 6, hasBreakdown ? 94 : 98, 3);
+  ctx.fillStyle = theme.heroAccent;
+  ctx.fill();
+
+  // Hero label + badges
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.font = '900 15px "Fredoka", sans-serif';
-  ctx.fillStyle = theme.mutedText;
-  ctx.fillText('🏆 TOTAL TICKETS', hx + 24, heroY + 18);
+  ctx.font = '900 14px "Fredoka", sans-serif';
+  ctx.fillStyle = theme.labelColor;
+  ctx.fillText('🏆 TOTAL CHAPTER TICKETS', hx + 36, heroY + 22);
 
-  let pillX = hx + 185;
+  let badgeX = hx + 258;
   if (data.rankText) {
-    const rw = drawPill(ctx, data.rankText, pillX, heroY + 12, {
+    const rw = drawPill(ctx, `RANK ${data.rankText}`, badgeX, heroY + 15, {
       bg: theme.rankBg,
       border: theme.rankBorder,
       color: theme.rankText,
-      font: '900 14px "Fredoka", sans-serif',
+      font: '900 13px "Fredoka", sans-serif',
       padX: 12,
-      height: 28
+      height: 27
     });
-    pillX += rw + 10;
+    badgeX += rw + 8;
   }
   if (data.trackLevelText) {
-    drawPill(ctx, data.trackLevelText, pillX, heroY + 12, {
+    drawPill(ctx, data.trackLevelText, badgeX, heroY + 15, {
       bg: theme.trackBg,
       border: theme.trackBorder,
       color: theme.trackText,
-      font: '900 14px "Fredoka", sans-serif',
+      font: '900 13px "Fredoka", sans-serif',
       padX: 12,
-      height: 28
+      height: 27
     });
   }
 
+  // Big hero ticket number
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 44px "Fredoka", sans-serif';
-  ctx.fillStyle = theme.bodyText;
-  ctx.fillText(data.totalTicketsText, hx + 24, heroY + 78);
+  ctx.font = '900 50px "Fredoka", sans-serif';
+  ctx.fillStyle = theme.heroBigText;
+  ctx.fillText(data.totalTicketsText, hx + 36, heroY + 84);
 
-  // Right-side cost & efficiency metrics
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'top';
-  ctx.font = '800 13px "Fredoka", sans-serif';
-  ctx.fillStyle = theme.mutedText;
-  ctx.fillText('VAULT COST', hx + innerWidth - 220, heroY + 28);
-  ctx.fillText('AVG / TIX', hx + innerWidth - 26, heroY + 28);
+  // Right stat mini-cards (Vault Cost & Avg / Tix)
+  const tileW = 216;
+  const tileH = 82;
+  const tileY = heroY + 22;
+  const ratioTileX = hx + innerWidth - tileW - 22;
+  const costTileX = ratioTileX - tileW - 14;
 
-  ctx.font = '900 22px "JetBrains Mono", monospace';
-  ctx.fillStyle = theme.costText;
-  ctx.fillText(data.vaultCostText, hx + innerWidth - 220, heroY + 52);
+  const drawStatTile = (x, title, value, accent, valueColor) => {
+    drawRoundedRect(ctx, x, tileY, tileW, tileH, 12);
+    ctx.fillStyle = theme.tileBg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.tileBorder;
+    ctx.stroke();
 
-  ctx.fillStyle = theme.ratioText;
-  ctx.fillText(data.avgRatioText, hx + innerWidth - 26, heroY + 52);
+    // Top color strip
+    drawRoundedRect(ctx, x + 14, tileY + 10, 32, 4, 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
 
-  // 3. Weekly Progression Chart Panel
-  const chartPanelY = heroY + heroH + 18;
-  drawRoundedRect(ctx, hx, chartPanelY + 6, innerWidth, chartSectionH, 14);
-  ctx.fillStyle = theme.panelShadow;
-  ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = '800 11.5px "Fredoka", sans-serif';
+    ctx.fillStyle = theme.labelColor;
+    ctx.fillText(title, x + 14, tileY + 22);
 
-  drawRoundedRect(ctx, hx, chartPanelY, innerWidth, chartSectionH, 14);
+    ctx.font = '800 20px "JetBrains Mono", monospace';
+    ctx.fillStyle = valueColor;
+    ctx.fillText(value, x + 14, tileY + 44);
+  };
+
+  drawStatTile(costTileX, 'VAULT COST', data.vaultCostText, theme.costAccent, theme.costText);
+  drawStatTile(ratioTileX, 'EFFICIENCY', data.avgRatioText.replace(/\s*\/\s*Tix/i, '/tix'), theme.ratioAccent, theme.ratioText);
+
+  // Optional category breakdown strip
+  if (hasBreakdown) {
+    const stripY = heroY + 132;
+    ctx.beginPath();
+    ctx.setLineDash([6, 6]);
+    ctx.moveTo(hx + 24, stripY - 12);
+    ctx.lineTo(hx + innerWidth - 24, stripY - 12);
+    ctx.strokeStyle = theme.tileBorder;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    let chipX = hx + 24;
+    for (const item of data.breakdown) {
+      const text = `${item.icon} ${item.label}: ${item.value}`;
+      const cw = drawPill(ctx, text, chipX, stripY, {
+        bg: theme.chipBg,
+        border: theme.chipBorder,
+        color: theme.chipText,
+        font: '800 13px "Fredoka", sans-serif',
+        padX: 12,
+        height: 30
+      });
+      chipX += cw + 10;
+      if (chipX > hx + innerWidth - 150) break;
+    }
+  }
+
+  // 4. Weekly Progression Chart Panel
+  const chartPanelY = heroY + heroH + 20;
+  drawCardShadow(ctx, hx, chartPanelY, innerWidth, chartSectionH, 18, theme.panelShadow, 10, 22);
+
+  drawRoundedRect(ctx, hx, chartPanelY, innerWidth, chartSectionH, 18);
   ctx.fillStyle = theme.panelBg;
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.5;
   ctx.strokeStyle = theme.panelBorder;
   ctx.stroke();
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 16px "Fredoka", sans-serif';
+  ctx.font = '900 17px "Fredoka", sans-serif';
   ctx.fillStyle = theme.bodyText;
-  ctx.fillText('📈 WEEKLY PROGRESSION', hx + 22, chartPanelY + 26);
+  ctx.fillText('📈 WEEKLY PROGRESSION', hx + 24, chartPanelY + 28);
 
-  // Subtle chart frame
-  const chartInnerX = hx + 20;
-  const chartInnerY = chartPanelY + chartHeaderH + 8;
-  drawRoundedRect(ctx, chartInnerX, chartInnerY, chartBoxW, chartDrawH + 16, 10);
+  // Inline Legend on right side of chart header
+  const legendItems = [
+    { label: 'Completed', color: theme.legendDone, type: 'box' },
+    { label: 'Current', color: theme.legendCur, type: 'box' },
+    { label: 'Target', color: theme.legendTarget, type: 'line' },
+    { label: 'Pace', color: theme.legendPace, type: 'line' }
+  ];
+  let lx = hx + innerWidth - 24;
+  ctx.font = '800 12.5px "Fredoka", sans-serif';
+  ctx.textBaseline = 'middle';
+  for (let i = legendItems.length - 1; i >= 0; i--) {
+    const leg = legendItems[i];
+    const tw = ctx.measureText(leg.label).width;
+    lx -= tw;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = theme.labelColor;
+    ctx.fillText(leg.label, lx, chartPanelY + 28);
+    lx -= 20;
+    if (leg.type === 'box') {
+      drawRoundedRect(ctx, lx, chartPanelY + 22, 12, 12, 3);
+      ctx.fillStyle = leg.color;
+      ctx.fill();
+    } else {
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4, 3]);
+      ctx.moveTo(lx, chartPanelY + 28);
+      ctx.lineTo(lx + 14, chartPanelY + 28);
+      ctx.strokeStyle = leg.color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    lx -= 18;
+  }
+
+  // Chart inner surface
+  const chartInnerX = hx + chartInnerPad;
+  const chartInnerY = chartPanelY + chartHeaderH + 4;
+  drawRoundedRect(ctx, chartInnerX, chartInnerY, chartBoxW, chartDrawH + 16, 12);
   ctx.fillStyle = theme.chartBg;
   ctx.fill();
   ctx.lineWidth = 2;
@@ -388,13 +576,20 @@ async function renderFlexCardCanvas(data) {
   const img = await loadSvgImage(serialized.markup);
   ctx.drawImage(img, chartInnerX, chartInnerY + 8, chartBoxW, chartDrawH);
 
-  // 4. Footer watermark (no username / farm ID)
-  const footerY = chartPanelY + chartSectionH + 22;
+  // 5. Footer Branding (privacy-safe)
+  const footerLineY = chartPanelY + chartSectionH + 14;
+  ctx.beginPath();
+  ctx.moveTo(hx + 60, footerLineY);
+  ctx.lineTo(hx + innerWidth - 60, footerLineY);
+  ctx.strokeStyle = theme.divider;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 13px "Fredoka", sans-serif';
-  ctx.fillStyle = data.isDark ? '#94A3B8' : '#EEDC82';
-  ctx.fillText('Generated with Sun-Forge • Sunflower Land Chapter Tracker', CARD_WIDTH / 2, footerY);
+  ctx.font = '800 13px "Fredoka", sans-serif';
+  ctx.fillStyle = theme.footerText;
+  ctx.fillText('SUN-FORGE  •  SUNFLOWER LAND CHAPTER PROGRESS  •  NO NAME / FARM ID', CARD_WIDTH / 2, footerLineY + 22);
 
   return canvas;
 }

@@ -28,6 +28,10 @@ const elements = {
   statTotalRatio: { textContent: '0.018 SFL / Tix' },
   statTotalRankBadge: { textContent: '#490', style: { display: 'inline-block' } },
   trackPointsBadge: { textContent: 'Lvl 43/60', style: { display: 'inline-block' } },
+  tipTotalDeliv: { textContent: '📦 Deliveries: 1,234 Tix' },
+  tipTotalBounty: { textContent: '📜 Bounties: 3,200 Tix' },
+  tipTotalTrack: { textContent: '🛤️ Track: 300 Tix (0.000 SFL)' },
+  tipTotalChore: { textContent: '🧹 Chores: 0 Tix' },
   displayUsername: { textContent: 'SECRET_PLAYER_NAME' },
   displayFarmId: { textContent: '999999' }
 };
@@ -46,6 +50,9 @@ assert.equal(data.vaultCostText, '123.456 SFL');
 assert.equal(data.avgRatioText, '0.018 SFL / Tix');
 assert.equal(data.rankText, '#490');
 assert.equal(data.trackLevelText, 'Lvl 43/60');
+assert.equal(data.breakdown.length, 3, 'Should include only non-zero breakdown entries');
+assert.equal(data.breakdown[0].value, '1,234');
+assert.equal(data.breakdown[2].value, '300');
 assert.equal('username' in data, false, 'Must not include username');
 assert.equal('farmId' in data, false, 'Must not include farmId');
 assert.ok(!JSON.stringify(data).includes('SECRET_PLAYER_NAME'), 'Must never leak username');
