@@ -1,6 +1,6 @@
 /**
  * flex-card.js — Native Canvas Flex Share Card Generator
- * Renders Total Tickets, Rank, Track Level, Vault Cost, Avg/Tix, category breakdown,
+ * Renders Total Tickets, Rank, Track Level, Vault Cost, Avg/Tix,
  * and the Weekly Progression SVG chart into a crisp 2x Discord-ready PNG card.
  * Intentionally excludes username and Farm ID for privacy.
  */
@@ -114,11 +114,6 @@ function cleanText(raw, fallback = '') {
   return String(raw || fallback).replace(/\s+/g, ' ').trim();
 }
 
-function parseLeadingInt(raw) {
-  const m = String(raw || '').match(/(\d[\d,]*)\s*Tix/i);
-  return m ? m[1] : null;
-}
-
 /**
  * Extracts public-safe flex card data from the DOM (never includes username or Farm ID).
  */
@@ -132,7 +127,6 @@ export function buildFlexCardData(doc = typeof document !== 'undefined' ? docume
       avgRatioText: '0.000 SFL / Tix',
       rankText: '',
       trackLevelText: '',
-      breakdown: [],
       svgElement: null
     };
   }
@@ -153,21 +147,6 @@ export function buildFlexCardData(doc = typeof document !== 'undefined' ? docume
   const trackHidden = trackBadgeEl?.style?.display === 'none';
   const trackLevelText = (!trackHidden && rawTrackBadge) ? rawTrackBadge : '';
 
-  const breakdownDefs = [
-    { id: 'tipTotalDeliv', label: 'Deliveries', icon: '📦' },
-    { id: 'tipTotalBounty', label: 'Bounties', icon: '📜' },
-    { id: 'tipTotalAnimalBounty', label: 'Animals', icon: '🐄' },
-    { id: 'tipTotalChore', label: 'Chores', icon: '🧹' },
-    { id: 'tipTotalTrack', label: 'Track', icon: '🛤️' },
-    { id: 'tipTotalLogin', label: 'Login', icon: '🎁' }
-  ];
-  const breakdown = breakdownDefs
-    .map(def => {
-      const val = parseLeadingInt(doc.getElementById(def.id)?.textContent);
-      return val && val !== '0' ? { ...def, value: val } : null;
-    })
-    .filter(Boolean);
-
   const svgElement = doc.querySelector('#weeklyChartContainer svg');
 
   return {
@@ -178,7 +157,6 @@ export function buildFlexCardData(doc = typeof document !== 'undefined' ? docume
     avgRatioText,
     rankText,
     trackLevelText,
-    breakdown,
     svgElement
   };
 }
@@ -296,9 +274,8 @@ async function renderFlexCardCanvas(data) {
   const chartScale = chartBoxW / serialized.width;
   const chartDrawH = Math.round(serialized.height * chartScale);
 
-  const hasBreakdown = data.breakdown && data.breakdown.length > 0;
   const headerH = 84;
-  const heroH = hasBreakdown ? 186 : 138;
+  const heroH = 128;
   const chartHeaderH = 44;
   const chartSectionH = chartHeaderH + chartDrawH + 34;
   const footerH = 38;
@@ -407,7 +384,7 @@ async function renderFlexCardCanvas(data) {
   ctx.stroke();
 
   // Left gold/cyan accent bar
-  drawRoundedRect(ctx, hx + 16, heroY + 20, 6, hasBreakdown ? 94 : 98, 3);
+  drawRoundedRect(ctx, hx + 16, heroY + 20, 6, 88, 3);
   ctx.fillStyle = theme.heroAccent;
   ctx.fill();
 
@@ -481,34 +458,6 @@ async function renderFlexCardCanvas(data) {
 
   drawStatTile(costTileX, 'VAULT COST', data.vaultCostText, theme.costAccent, theme.costText);
   drawStatTile(ratioTileX, 'EFFICIENCY', data.avgRatioText.replace(/\s*\/\s*Tix/i, '/tix'), theme.ratioAccent, theme.ratioText);
-
-  // Optional category breakdown strip
-  if (hasBreakdown) {
-    const stripY = heroY + 132;
-    ctx.beginPath();
-    ctx.setLineDash([6, 6]);
-    ctx.moveTo(hx + 24, stripY - 12);
-    ctx.lineTo(hx + innerWidth - 24, stripY - 12);
-    ctx.strokeStyle = theme.tileBorder;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    let chipX = hx + 24;
-    for (const item of data.breakdown) {
-      const text = `${item.icon} ${item.label}: ${item.value}`;
-      const cw = drawPill(ctx, text, chipX, stripY, {
-        bg: theme.chipBg,
-        border: theme.chipBorder,
-        color: theme.chipText,
-        font: '800 13px "Fredoka", sans-serif',
-        padX: 12,
-        height: 30
-      });
-      chipX += cw + 10;
-      if (chipX > hx + innerWidth - 150) break;
-    }
-  }
 
   // 4. Weekly Progression Chart Panel
   const chartPanelY = heroY + heroH + 20;
